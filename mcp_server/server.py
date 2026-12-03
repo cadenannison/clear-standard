@@ -1,0 +1,62 @@
+"""FastMCP server. Talks to the orchestrator over HTTP and never imports engine/."""
+
+import os
+from pathlib import Path
+
+import httpx
+from dotenv import load_dotenv
+from mcp.server.fastmcp import FastMCP
+
+from contracts.schemas import ScenarioId
+
+load_dotenv(Path(__file__).resolve().parents[1] / ".env")
+
+mcp = FastMCP("clinic-digital-twin")
+
+
+def _orchestrator_url() -> str:
+    return os.getenv("ORCHESTRATOR_URL", "http://127.0.0.1:8000").rstrip("/")
+
+
+def _request(method: str, path: str, **kwargs):
+    url = _orchestrator_url()
+    try:
+        response = httpx.request(method, f"{url}{path}", timeout=60.0, **kwargs)
+        response.raise_for_status()
+    except httpx.HTTPStatusError as error:
+        raise RuntimeError(
+            f"Orchestrator returned {error.response.status_code} for {path}: {error.response.text}"
+        ) from error
+    except httpx.RequestError as error:
+        raise RuntimeError(
+            f"Could not reach the orchestrator at {url} ({error}). Start it with `make dev-api`."
+        ) from error
+    return response.json()
+
+
+@mcp.tool()
+def list_clinic_scenarios() -> list[dict]:
+    """List the clinic what-if scenarios that can be simulated."""
+    return _request("GET", "/api/scenarios")
+
+
+@mcp.tool()
+def run_clinic_simulation(
+    scenario_id: ScenarioId,
+    include_cv_telemetry: bool = True,
+    iterations: int = 10_000,
+) -> dict:
+    """Run a clinic digital twin simulation and return its Evidence Packet.
+
+    Set include_cv_telemetry=False to see what back-office logs alone would conclude.
+    """
+    payload = {
+        "scenario_id": scenario_id,
+        "include_cv_telemetry": include_cv_telemetry,
+        "iterations": iterations,
+    }
+    return _request("POST", "/api/simulate", json=payload)
+
+
+if __name__ == "__main__":
+    mcp.run()

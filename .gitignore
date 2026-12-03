@@ -221,3 +221,18 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# Clinic Digital Twin
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+.env
+node_modules/
+web/.next/
+data_pipeline/data/raw/*
+!data_pipeline/data/raw/.gitkeep
+.DS_Store
+# Generated, Kaggle-derived tables are never published; rebuild with `make data-all`
+data_pipeline/data/processed/*.csv

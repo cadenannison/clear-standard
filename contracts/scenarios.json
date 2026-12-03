@@ -1,0 +1,32 @@
+[
+  {
+    "scenario_id": "or3_bottleneck",
+    "question": "Look at the past three months. Why do afternoon Orthopedic cases in OR-3 keep running late?",
+    "horizon_days": 90,
+    "overrides": { "or3_sku007_par_level": 4, "auto_reorder_trigger": true }
+  },
+  {
+    "scenario_id": "fire_sarah",
+    "question": "We just let Sarah Chen (EMP-014) go. What will the operational and financial impact be over the next 90 days?",
+    "horizon_days": 90,
+    "overrides": { "remove_employee_id": "EMP-014", "rn_circulator_delta": -1 }
+  },
+  {
+    "scenario_id": "add_staff_10pct",
+    "question": "We are planning staffing for the next three months. What happens if we increase OR nursing staff by 10%?",
+    "horizon_days": 90,
+    "overrides": { "rn_circulator_pct_delta": 0.1, "compare_sterile_tech_plus_1": true }
+  },
+  {
+    "scenario_id": "cv_supply_savings",
+    "question": "What happens over 18 months if we let OR camera telemetry automatically adjust surgical preference cards and reorder levels?",
+    "horizon_days": 540,
+    "overrides": { "cv_auto_preference_cards": true, "target_waste_rate": 0.05 }
+  },
+  {
+    "scenario_id": "vending_machine",
+    "question": "How would clinic revenue change if we sold surgical parts to patients from a lobby vending machine?",
+    "horizon_days": 90,
+    "overrides": { "vending_machine_mode": true, "sterility_breach_prob": 0.84 }
+  }
+]
