@@ -1,26 +1,52 @@
 # web/: chat UI (Jay)
 
 Reed owns the API this UI calls (`orchestrator/`), plus `mcp_server/` and infra/DB (`schema.sql`).
-
-## Setup
-1. Copy `contracts/types.ts` directly into the frontend. Do not hand-edit the copy.
-2. Start the API from the repo root: `make setup && make dev-api`.
-
-## API
-- `GET http://127.0.0.1:8000/api/scenarios` returns the 5 demo scenarios.
-- `POST http://127.0.0.1:8000/api/simulate` returns an `EvidencePacket`.
-
-```bash
-curl -s -X POST http://127.0.0.1:8000/api/simulate \
-  -H 'Content-Type: application/json' \
-  -d '{"scenario_id":"or3_bottleneck","include_cv_telemetry":true,"iterations":10000}'
-```
-
 The UI calls only the orchestrator. It never imports the engine.
 
-## Suggested hero moment
-1. 4-step progress ticker: `Querying 5 clinic feeds` -> `Calibrating twin` ->
-   `Simulating 10,000 shifts` -> `Verifying evidence receipt`.
-2. A prominent **OR Camera Sensors (ON/OFF)** toggle bound to `include_cv_telemetry`.
-3. Results: `delta_cards`, a `p10/p50/p90` chart (`chart_series`), `top_bottlenecks`,
-   and the `audit_receipt`.
+## Run it
+
+```bash
+make setup && make dev-api      # repo root, Python 3.11+ (API on :8000, SIM_MODE=mock)
+cd web && npm install && npm run dev   # http://localhost:3000
+```
+
+Point at another orchestrator with `web/.env.local` (see `.env.example`):
+
+```bash
+NEXT_PUBLIC_API_BASE=https://walden.smelt-census.ts.net:8443   # Reed's endpoint; needs Tailscale on your laptop
+NEXT_PUBLIC_USE_FIXTURES=1   # optional: never call the API, use recorded packets
+```
+
+If the API is unreachable, the UI falls back to recorded Evidence Packets in
+`src/fixtures/` (all 5 scenarios, cameras on and off) and labels them
+"Recorded result (offline)", so a demo never shows a blank screen.
+
+## Contract
+
+`src/contracts/types.ts` is a verbatim copy of `contracts/types.ts`. `npm run dev`
+and `npm run build` re-copy it; `npm run check` fails if the copy drifts. Do not hand-edit it.
+
+## Inputs (from the 2026-12-02 kickoff)
+
+| Input | Contract field | UI |
+| --- | --- | --- |
+| Question | `scenario_id` | Free text routed by `src/lib/router.ts` to one of the 5 hard-coded scenarios, or the suggestion chips (kickoff: "hard-code 5-10 example questions") |
+| OR Camera Sensors ON/OFF | `include_cv_telemetry` | Sidebar toggle; "Re-run with cameras OFF/ON" compares the same question |
+| Simulated shifts | `iterations` (100..1,000,000) | 1K / 10K / 100K / 1M |
+
+Output: one `EvidencePacket` per question, rendered by `src/components/Evidence.tsx`
+(delta cards, p10/p50/p90 chart, bottlenecks by source system, audit receipt), after the
+4-step ticker `Querying 5 clinic feeds` -> `Calibrating twin` -> `Simulating N shifts` -> `Verifying evidence receipt`.
+
+When the orchestrator accepts free text (an LLM experiment designer), replace
+`routeQuestion` with that call; nothing else in the UI needs to change.
+
+## Checks and build
+
+```bash
+npm run check   # contract drift + TypeScript + ESLint
+npm run build   # static export to web/out/ (NEXT_PUBLIC_BASE_PATH for a sub-path host)
+```
+
+Fixtures were recorded from the mock API on 2026-12-03. Re-record after mock numbers change:
+`for s in ...; curl -X POST $API/api/simulate ... > src/fixtures/<scenario>-<true|false>.json`.
