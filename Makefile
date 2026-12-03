@@ -1,7 +1,14 @@
-.PHONY: setup dev-api dev-mcp data-fetch data-build data-validate data-all check test format
+.PHONY: setup engine engine-test dev-api dev-mcp data-fetch data-build data-validate data-all check test format
 
 setup:
 	python3 -m venv .venv && .venv/bin/pip install --upgrade pip && .venv/bin/pip install -e ".[data,dev]"
+
+# Live engine (SIM_MODE=live). Needs a Rust toolchain; mock mode does not.
+engine:
+	cargo build --release --manifest-path engine/sim/Cargo.toml
+
+engine-test:
+	cargo test --release --manifest-path engine/sim/Cargo.toml
 
 dev-api:
 	.venv/bin/uvicorn orchestrator.main:app --reload --port 8000

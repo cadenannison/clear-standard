@@ -39,7 +39,7 @@ Demo-first Operating Room (OR) digital twin. Optimize for a reliable live pitch,
 - This repository is public. Check what you are publishing, including engine code.
 
 ## 5. Commands
-`make setup` · `make dev-api` · `make dev-mcp` · `make data-all` · `make check` · `make format`
+`make setup` · `make engine` · `make dev-api` · `make dev-mcp` · `make data-all` · `make check` · `make format`
 
 ## 6. Background
 - Kickoff decisions: `docs/meetings/2026-12-02-kickoff-summary.md`
