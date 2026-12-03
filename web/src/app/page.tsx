@@ -3,7 +3,7 @@
 // Chat UI for the clinic twin. Inputs come straight from the frozen contract and
 // the 2026-12-02 kickoff: a question (routed to one of 5 hard-coded scenarios),
 // the OR Camera Sensors toggle (include_cv_telemetry) and the number of simulated
-// runs (iterations, 100..1,000,000). Output: one EvidencePacket per question.
+// runs (contract allows 100..1,000,000; the UI caps at 100K). Output: one EvidencePacket per question.
 import { useEffect, useRef, useState } from "react";
 import type { EvidencePacket, ScenarioId } from "@/contracts/types";
 import { API_BASE, getHealth, getScenarios, simulate, type Health, type Scenario, type Source } from "@/lib/api";
@@ -18,7 +18,8 @@ const FEEDS = [
   { id: "staff", name: "Staff scheduling" },
   { id: "supply", name: "Supply chain" },
 ];
-const ITERATIONS = [1_000, 10_000, 100_000, 1_000_000];
+// Capped at 100K: 1M runs take 18s–2.5min on the live engine (see engine/README.md).
+const ITERATIONS = [1_000, 10_000, 100_000];
 const STEP_MS = 650;
 
 type Turn =
@@ -127,7 +128,7 @@ export default function Home() {
             <div className="seg" role="group" aria-label="Number of simulated runs">
               {ITERATIONS.map((n) => (
                 <button key={n} type="button" aria-pressed={iterations === n} onClick={() => setIterations(n)}>
-                  {n >= 1_000_000 ? "1M" : `${n / 1000}K`}
+                  {`${n / 1000}K`}
                 </button>
               ))}
             </div>
