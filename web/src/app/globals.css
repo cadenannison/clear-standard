@@ -19,6 +19,9 @@ button:disabled { cursor: default; opacity: .55; }
 .mark { width: 20px; height: 20px; display: grid; grid-template-columns: 1fr 1fr; gap: 2px; }
 .mark i { background: var(--accent); opacity: .45; }
 .mark i:nth-child(2), .mark i:nth-child(3) { opacity: 1; }
+.top-right { display: flex; align-items: center; gap: 14px; }
+.home-link { font-size: 14px; color: var(--muted); text-decoration: none; padding: 6px 10px; border-radius: 8px; }
+.home-link:hover { color: var(--ink); background: var(--line); }
 .status { display: inline-flex; align-items: center; gap: 8px; font: 600 12px/1 var(--mono); color: var(--muted); border: 1px solid var(--line); padding: 8px 12px; border-radius: 999px; }
 .status i { width: 8px; height: 8px; border-radius: 50%; background: var(--warn); }
 .status.ok i { background: var(--good); }

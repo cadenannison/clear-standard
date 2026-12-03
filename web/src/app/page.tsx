@@ -20,6 +20,8 @@ const FEEDS = [
 ];
 const ITERATIONS = [1_000, 10_000, 100_000, 1_000_000];
 const STEP_MS = 650;
+// Optional link back to a host site (e.g. the Daentra overview when built into it).
+const HOME_URL = process.env.NEXT_PUBLIC_HOME_URL || "";
 
 type Turn =
   | { kind: "user"; id: number; text: string }
@@ -97,9 +99,14 @@ export default function Home() {
           <span className="mark" aria-hidden="true"><i /><i /><i /><i /></span>
           Daentra <span className="muted">Digital Twin</span>
         </div>
-        <span className={`status ${health?.source === "api" ? "ok" : "off"}`} title={health?.error ? `${API_BASE}: ${health.error}` : API_BASE}>
-          <i /> {status}
-        </span>
+        <div className="top-right">
+          {HOME_URL && (
+            <a className="home-link" href={HOME_URL}>← Overview</a>
+          )}
+          <span className={`status ${health?.source === "api" ? "ok" : "off"}`} title={health?.error ? `${API_BASE}: ${health.error}` : API_BASE}>
+            <i /> {status}
+          </span>
+        </div>
       </header>
 
       <div className="layout">
