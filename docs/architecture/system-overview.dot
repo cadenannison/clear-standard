@@ -1,0 +1,42 @@
+digraph A {
+  rankdir=LR;
+    graph [fontname="Helvetica", fontsize=13, bgcolor="white", pad=0.4, nodesep=0.35, ranksep=0.6];   node  [fontname="Helvetica", fontsize=12, shape=box, style="rounded,filled", fillcolor="#f4f4f5", color="#71717a", penwidth=1.2, margin="0.18,0.1"];   edge  [fontname="Helvetica", fontsize=10, color="#52525b", fontcolor="#52525b", arrowsize=0.7]; 
+  label="System overview — layered pipeline\nsolid = demo   ·   dashed = stretch / future"; labelloc=t; fontsize=16;
+
+  subgraph cluster_src { label="1. Data sources (synthetic for demo)"; style="rounded,filled"; fillcolor="#eff6ff"; color="#93c5fd";
+    cv  [label="OR cameras / sensors\n(sponsor hardware, CV tags)"];
+    hr  [label="HR system\n(BambooHR-style)"];
+    stf [label="Staffing &\nscheduling"];
+    sup [label="Logistics, supply\nchain & inventory"];
+    ehr [label="EHR\n(lightweight)"];
+    scan [label="Phone room scan\n(3D reconstruction)", style="rounded,dashed", fillcolor="white"];
+  }
+  subgraph cluster_store { label="2. Storage"; style="rounded,filled"; fillcolor="#f0fdf4"; color="#86efac";
+    db [label="Clinic data store", shape=cylinder];
+  }
+  subgraph cluster_core { label="3. Digital twin core"; style="rounded,filled"; fillcolor="#fefce8"; color="#fde047";
+    tr  [label="Translators\ndata → engine inputs\n(hard-coded for demo)"];
+    eng [label="Simulation engine\n(discrete-event / Monte Carlo)\nclinic twin, OR focus", fillcolor="#fde68a", penwidth=2];
+    res [label="Results\n(JSON)"];
+  }
+  subgraph cluster_ai { label="4. Reasoning layer"; style="rounded,filled"; fillcolor="#faf5ff"; color="#d8b4fe";
+    exp [label="Experiment designer\nquestion → statistical experiment\n(5–10 hard-coded for demo)"];
+    interp [label="Interpreter\nJSON → plain-language answer"];
+  }
+  subgraph cluster_ui { label="5. Interfaces"; style="rounded,filled"; fillcolor="#fff1f2"; color="#fda4af";
+    chat [label="Web chat UI\n(“running simulation…”)"];
+    mcp  [label="MCP server /\nClaude plugin"];
+  }
+  subgraph cluster_users { label="6. Users"; style="rounded,filled"; fillcolor="#f4f4f5"; color="#a1a1aa";
+    staff [label="Clinic ops, doctors,\nnurses"];
+    agent [label="AI agents\n(Claude Enterprise etc.)"];
+  }
+
+  {cv hr stf sup ehr} -> db;
+  scan -> db [style=dashed];
+  db -> tr -> eng -> res -> interp;
+  exp -> eng [label="experiment\nconfig"];
+  chat -> exp; mcp -> exp;
+  interp -> chat; interp -> mcp;
+  staff -> chat [dir=both]; staff -> mcp [dir=both]; agent -> mcp [dir=both];
+}
