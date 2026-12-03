@@ -1,0 +1,213 @@
+{
+  "clinic_name": "Provo Surgical Center (Demo Twin)",
+  "window_days": 90,
+  "or_rooms": 4,
+  "operating_hours_per_day": 12.0,
+  "distributions": {
+    "case_duration_min": {
+      "dist": "empirical",
+      "mean": 83.045,
+      "std": 26.615,
+      "p50": 74.0,
+      "p90": 124.0
+    },
+    "scheduled_duration_min": {
+      "dist": "empirical",
+      "mean": 84.733,
+      "std": 27.306,
+      "p50": 90.0,
+      "p90": 120.0
+    },
+    "case_delay_min": {
+      "dist": "empirical",
+      "mean": 3.478,
+      "std": 7.181,
+      "p50": 0.0,
+      "p90": 11.0
+    },
+    "or3_pm_ortho_delay_min": {
+      "dist": "empirical",
+      "mean": 11.485,
+      "std": 12.853,
+      "p50": 6.0,
+      "p90": 30.0
+    },
+    "non_or3_delay_min": {
+      "dist": "empirical",
+      "mean": 1.771,
+      "std": 3.123,
+      "p50": 0.0,
+      "p90": 5.0
+    },
+    "turnover_min": {
+      "dist": "empirical",
+      "mean": 24.129,
+      "std": 5.018,
+      "p50": 23.383,
+      "p90": 31.05
+    },
+    "turnover_min_emp014_on": {
+      "dist": "normal",
+      "mean": 20.959,
+      "std": 3.017,
+      "p50": 21.133,
+      "p90": 24.75
+    },
+    "turnover_min_emp014_off": {
+      "dist": "normal",
+      "mean": 28.828,
+      "std": 3.468,
+      "p50": 28.967,
+      "p90": 33.233
+    },
+    "or3_tray_supply_run_min": {
+      "dist": "normal",
+      "mean": 13.825,
+      "std": 2.798,
+      "p50": 13.517,
+      "p90": 17.802
+    },
+    "instrument_wait_min": {
+      "dist": "normal",
+      "mean": 10.995,
+      "std": 1.854,
+      "p50": 11.05,
+      "p90": 13.567
+    },
+    "cases_per_day": {
+      "dist": "empirical",
+      "mean": 8.905,
+      "std": 2.146,
+      "p50": 9.0,
+      "p90": 11.8
+    },
+    "reimbursement_usd": {
+      "dist": "empirical",
+      "mean": 6164.885,
+      "std": 2035.191,
+      "p50": 6067.03,
+      "p90": 9052.71
+    },
+    "supplier_lead_time_days": {
+      "dist": "empirical",
+      "mean": 5.088,
+      "std": 2.834,
+      "p50": 5.0,
+      "p90": 9.0
+    },
+    "shift_overtime_min": {
+      "dist": "empirical",
+      "mean": 10.474,
+      "std": 18.827,
+      "p50": 0.0,
+      "p90": 41.0
+    },
+    "case_duration_min_cardiology": {
+      "dist": "empirical",
+      "mean": 73.575,
+      "std": 27.048,
+      "p50": 68.0,
+      "p90": 112.1
+    },
+    "case_duration_min_ent": {
+      "dist": "empirical",
+      "mean": 63.329,
+      "std": 8.081,
+      "p50": 63.0,
+      "p90": 74.8
+    },
+    "case_duration_min_general": {
+      "dist": "empirical",
+      "mean": 102.0,
+      "std": 23.129,
+      "p50": 111.0,
+      "p90": 127.8
+    },
+    "case_duration_min_orthopedics": {
+      "dist": "empirical",
+      "mean": 88.848,
+      "std": 26.592,
+      "p50": 75.0,
+      "p90": 132.0
+    },
+    "case_duration_min_urology": {
+      "dist": "empirical",
+      "mean": 68.902,
+      "std": 17.501,
+      "p50": 61.5,
+      "p90": 97.0
+    }
+  },
+  "probabilities": {
+    "case_cancellation": 0.0328,
+    "case_delayed_over_15_min": 0.0642,
+    "staff_callout": 0.0283,
+    "or3_pm_ortho_sku007_stockout": 0.3762,
+    "emp014_on_shift": 0.6032,
+    "emp014_float_assist_share": 0.6544,
+    "instrument_wait_per_case_high_volume_day": 0.3397,
+    "preference_card_waste_case": 0.221,
+    "sku_day_stockout": 0.0026
+  },
+  "resources": {
+    "rn_circulator_count": 12,
+    "scrub_tech_count": 8,
+    "surgeon_count": 5,
+    "anesthesiologist_count": 4,
+    "sterile_processing_tech_count": 3,
+    "or_coordinator_count": 3,
+    "or_rooms": 4,
+    "staff_total": 35,
+    "sku_count": 80
+  },
+  "economics": {
+    "revenue_90d_usd": 3458500.53,
+    "mean_reimbursement_per_case_usd": 6164.8851,
+    "completed_cases_90d": 561.0,
+    "rn_circulator_mean_hourly_usd": 52.8442,
+    "sterile_tech_mean_hourly_usd": 22.7133,
+    "emp014_hourly_usd": 59.0,
+    "emp014_payroll_90d_usd": 30618.5417,
+    "hourly_staff_payroll_90d_usd": 1087025.1883,
+    "rush_order_cost_90d_usd": 15584.32,
+    "waste_cost_90d_usd": 62203.1,
+    "waste_cost_18mo_extrapolated_usd": 373218.6,
+    "sku007_unit_cost_usd": 940.0,
+    "assumed_or_minute_cost_usd": 62.0
+  },
+  "cv_hidden_signals": {
+    "or3_supply_bottleneck": {
+      "or_room_id": "OR-3",
+      "sku_id": "SKU-007",
+      "item_name": "Arthroscopy Instrument Tray",
+      "current_par_level": 2,
+      "pm_ortho_stockout_rate": 0.3762,
+      "pm_ortho_mean_delay_min": 11.4851,
+      "non_or3_mean_delay_min": 1.7709,
+      "mean_supply_run_sec": 829.5,
+      "ehr_masking_reason_code": "TURNOVER_DELAY"
+    },
+    "key_employee": {
+      "employee_id": "EMP-014",
+      "full_name": "Sarah Chen",
+      "turnover_on_shift_min": 20.9587,
+      "turnover_off_shift_min": 28.8278,
+      "turnover_improvement": 0.273,
+      "float_assist_share": 0.6544,
+      "mean_overtime_min": 64.6579,
+      "other_rn_mean_overtime_min": 7.3515
+    },
+    "sterile_processing_bottleneck": {
+      "sterile_tech_count": 3,
+      "high_volume_threshold_cases": 7,
+      "high_volume_days": 56,
+      "instrument_wait_events": 179,
+      "instrument_wait_mean_min": 10.9945
+    },
+    "preference_card_waste": {
+      "waste_case_share": 0.221,
+      "waste_cost_90d_usd": 62203.1,
+      "waste_cost_18mo_usd": 373218.6
+    }
+  }
+}
