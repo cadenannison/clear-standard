@@ -32,7 +32,7 @@ and `npm run build` re-copy it; `npm run check` fails if the copy drifts. Do not
 | --- | --- | --- |
 | Question | `scenario_id` | Free text routed by `src/lib/router.ts` to one of the 5 hard-coded scenarios, or the suggestion chips (kickoff: "hard-code 5-10 example questions") |
 | OR Camera Sensors ON/OFF | `include_cv_telemetry` | Sidebar toggle; "Re-run with cameras OFF/ON" compares the same question |
-| Simulated shifts | `iterations` (100..1,000,000) | 1K / 10K / 100K (1M is too slow on the live engine for a demo) |
+| Simulated shifts | `iterations` (100..1,000,000) | 1K / 10K / 100K / 1M |
 
 Output: one `EvidencePacket` per question, rendered by `src/components/Evidence.tsx`
 (delta cards, p10/p50/p90 chart, bottlenecks by source system, audit receipt), after the
