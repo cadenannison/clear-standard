@@ -1,4 +1,6 @@
-# web/: chat UI (James)
+# web/: chat UI (Jay)
+
+Reed owns the API this UI calls (`orchestrator/`), plus `mcp_server/` and infra/DB (`schema.sql`).
 
 ## Setup
 1. Copy `contracts/types.ts` directly into the frontend. Do not hand-edit the copy.

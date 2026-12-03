@@ -60,7 +60,7 @@ _FIXTURES: dict[tuple[ScenarioId, bool], _Fixture] = {
     ("or3_bottleneck", True): _Fixture(
         metrics={
             "avg_delay_min": _Metric("min", 11.5, 3.2),
-            "supply_run_min": _Metric("min", 14.5, 1.1),
+            "supply_run_min": _Metric("min", 13.8, 1.1),
             "sku007_stockout_rate_pct": _Metric("pct", 38.0, 3.0),
             "on_time_start_pct": _Metric("pct", 54.0, 86.0),
             "overtime_cost_usd": _Metric("usd", 48_600, 21_300),
@@ -70,7 +70,7 @@ _FIXTURES: dict[tuple[ScenarioId, bool], _Fixture] = {
                 "CV_SENSOR",
                 "OR-3 staff_exit_supply_run",
                 0.92,
-                "Cameras see staff leaving OR-3 mid-case for 14.5 min to fetch supplies; "
+                "Cameras see staff leaving OR-3 mid-case for 13.8 min to fetch supplies; "
                 "audio flags a missing arthroscopy tray.",
             ),
             (
@@ -92,7 +92,7 @@ _FIXTURES: dict[tuple[ScenarioId, bool], _Fixture] = {
     ),
     ("or3_bottleneck", False): _Fixture(
         metrics={
-            "avg_delay_min": _Metric("min", 11.5, 10.4),
+            "avg_delay_min": _Metric("min", 11.5, 11.0),
             "on_time_start_pct": _Metric("pct", 54.0, 55.5),
             "overtime_cost_usd": _Metric("usd", 48_600, 47_200),
         },
@@ -120,7 +120,7 @@ _FIXTURES: dict[tuple[ScenarioId, bool], _Fixture] = {
         notes=[
             "The ERP logs end-of-day SKU-007 stockouts and the EHR logs a generic TURNOVER_DELAY.",
             "Without camera telemetry there is no causal link proving mid-case room exits, and "
-            "the 14.5 min surgical stall seen with cameras on cannot be quantified.",
+            "the 13.8 min surgical stall seen with cameras on cannot be quantified.",
         ],
         runtime_ms=1210,
     ),
@@ -189,10 +189,10 @@ _FIXTURES: dict[tuple[ScenarioId, bool], _Fixture] = {
     ),
     ("add_staff_10pct", True): _Fixture(
         metrics={
-            "cases_per_day": _Metric("cases/day", 8.5, 8.5),
+            "cases_per_day": _Metric("cases/day", 8.9, 8.9),
             "instrument_wait_min": _Metric("min", 11.0, 11.0),
             "net_margin_impact_usd": _Metric("usd", 0, -34_200),
-            "sterile_alt_cases_per_day": _Metric("cases/day", 8.5, 9.9),
+            "sterile_alt_cases_per_day": _Metric("cases/day", 8.9, 10.3),
             "sterile_alt_instrument_wait_min": _Metric("min", 11.0, 3.1),
             "sterile_alt_net_margin_impact_usd": _Metric("usd", 0, 192_000),
         },
@@ -221,7 +221,7 @@ _FIXTURES: dict[tuple[ScenarioId, bool], _Fixture] = {
     ),
     ("add_staff_10pct", False): _Fixture(
         metrics={
-            "cases_per_day": _Metric("cases/day", 8.5, 9.35),
+            "cases_per_day": _Metric("cases/day", 8.9, 9.79),
             "net_margin_impact_usd": _Metric("usd", 0, 79_400),
         },
         bottlenecks=[

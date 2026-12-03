@@ -199,7 +199,7 @@ def _or3_off(v: _Values) -> Narrative:
         "Back-office logs show OR-3 stockouts and delays but cannot connect them",
         f"The ERP logs end-of-day SKU-007 stockouts and the EHR logs a generic TURNOVER_DELAY. "
         f"Without camera telemetry nothing proves staff leave the room mid-case, or quantifies "
-        f"the 14.5 min surgical stall seen with cameras on. A general turnover push moves "
+        f"the 13.8 min surgical stall seen with cameras on. A general turnover push moves "
         f"average delay only from {v.base('avg_delay_min')} to {v.new('avg_delay_min')}.",
         "Turn on OR camera telemetry to find the root cause before spending on turnover fixes.",
     )

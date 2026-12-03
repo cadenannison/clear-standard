@@ -77,12 +77,13 @@ def test_or3_camera_telemetry_reveals_root_cause():
     assert "SKU-007" in on.plain_language_summary
     assert "end-of-day SKU-007 stockouts" in off.plain_language_summary
     assert "nothing proves staff leave the room mid-case" in off.plain_language_summary
+    assert "13.8 min" in off.plain_language_summary
+    assert card(on, "Mid-case supply run").baseline_value == "13.8 min"
     assert all(b.source_system != "CV_SENSOR" for b in off.top_bottlenecks)
     on_delay, off_delay = (card(p, "OR-3 PM Ortho avg delay") for p in (on, off))
     assert (on_delay.baseline_value, on_delay.scenario_value) == ("11.5 min", "3.2 min")
-    assert (off_delay.baseline_value, off_delay.scenario_value) == ("11.5 min", "10.4 min")
-    # 10.4 is a 9.6% gain, above the interpreter's 5% neutral threshold
-    assert (on_delay.sentiment, off_delay.sentiment) == ("positive", "positive")
+    assert (off_delay.baseline_value, off_delay.scenario_value) == ("11.5 min", "11.0 min")
+    assert (on_delay.sentiment, off_delay.sentiment) == ("positive", "neutral")
 
 
 def test_fire_sarah_conclusion_flips_with_camera_telemetry():
@@ -105,6 +106,15 @@ def test_supply_waste_matches_verified_signal():
     packet = simulate("cv_supply_savings", True)
     assert card(packet, "Supply waste (18 months)").baseline_value == "$373.0K"
     assert card(packet, "Net savings (18 months)").scenario_value == "$289.0K"
+
+
+@pytest.mark.parametrize(("cv", "scenario"), [(True, "8.9"), (False, "9.79")])
+def test_staffing_baseline_daily_cases(cv, scenario):
+    daily = card(simulate("add_staff_10pct", cv), "Cases per day (+10% RNs)")
+    assert (daily.baseline_value, daily.scenario_value) == (
+        "8.9 cases/day",
+        f"{scenario} cases/day",
+    )
 
 
 def test_default_operating_hours_match_calibration():
