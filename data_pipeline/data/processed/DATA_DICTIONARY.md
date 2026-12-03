@@ -199,6 +199,6 @@ movements and all schedules are synthetic. `assumed_or_minute_cost_usd` is an as
 
 ## Modelling notes
 - The OR-3 afternoon block is booked with 30 min buffers (40 elsewhere) so delays cascade.
-- `operating_hours_per_day` is 12 (07:00-19:00), overriding the contract default of 10.
+- `operating_hours_per_day` is 12 (07:00-19:00), matching the contract default.
 - Surgeon double-booking across rooms is avoided where possible but not asserted.
 - Staff overtime is generated independently of case overruns.

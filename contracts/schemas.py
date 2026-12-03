@@ -25,7 +25,7 @@ class TwinBaseline(BaseModel):
     clinic_name: str = "Provo Surgical Center (Demo Twin)"
     window_days: int = 90
     or_rooms: int = 4
-    operating_hours_per_day: float = 10.0
+    operating_hours_per_day: float = 12.0
     distributions: dict[str, DistributionParam]
     probabilities: dict[str, float]
     resources: dict[str, int]

@@ -59,7 +59,7 @@ def _band(value: float, unit: str, rel_spread: float) -> MetricBand:
 _FIXTURES: dict[tuple[ScenarioId, bool], _Fixture] = {
     ("or3_bottleneck", True): _Fixture(
         metrics={
-            "avg_delay_min": _Metric("min", 19.4, 5.6),
+            "avg_delay_min": _Metric("min", 11.5, 3.2),
             "supply_run_min": _Metric("min", 14.5, 1.1),
             "sku007_stockout_rate_pct": _Metric("pct", 38.0, 3.0),
             "on_time_start_pct": _Metric("pct", 54.0, 86.0),
@@ -92,11 +92,17 @@ _FIXTURES: dict[tuple[ScenarioId, bool], _Fixture] = {
     ),
     ("or3_bottleneck", False): _Fixture(
         metrics={
-            "avg_delay_min": _Metric("min", 19.4, 18.7),
+            "avg_delay_min": _Metric("min", 11.5, 10.4),
             "on_time_start_pct": _Metric("pct", 54.0, 55.5),
             "overtime_cost_usd": _Metric("usd", 48_600, 47_200),
         },
         bottlenecks=[
+            (
+                "SUPPLY_CHAIN",
+                "SKU-007 end-of-day stockouts",
+                0.38,
+                "The ERP logs SKU-007 stockouts at end of day, with no link to any case or delay.",
+            ),
             (
                 "EHR",
                 "OR-3 TURNOVER_DELAY",
@@ -111,15 +117,19 @@ _FIXTURES: dict[tuple[ScenarioId, bool], _Fixture] = {
                 "Delays cluster after noon, but shift logs do not explain why.",
             ),
         ],
-        notes=["Without camera telemetry the only lever is a generic turnover-tightening effort."],
+        notes=[
+            "The ERP logs end-of-day SKU-007 stockouts and the EHR logs a generic TURNOVER_DELAY.",
+            "Without camera telemetry there is no causal link proving mid-case room exits, and "
+            "the 14.5 min surgical stall seen with cameras on cannot be quantified.",
+        ],
         runtime_ms=1210,
     ),
     ("fire_sarah", True): _Fixture(
         metrics={
-            "quarterly_cases": _Metric("cases", 542, 458),
-            "turnover_min": _Metric("min", 24.2, 33.8),
+            "quarterly_cases": _Metric("cases", 561, 476),
+            "turnover_min": _Metric("min", 21.0, 28.8),
             "float_assist_coverage_pct": _Metric("pct", 100.0, 35.0),
-            "quarterly_revenue_usd": _Metric("usd", 3_460_000, 2_923_700),
+            "quarterly_revenue_usd": _Metric("usd", 3_460_000, 2_936_000),
             "rn_payroll_usd": _Metric("usd", 368_400, 337_700),
             "net_quarterly_impact_usd": _Metric("usd", 0, -148_500),
         },
@@ -134,7 +144,7 @@ _FIXTURES: dict[tuple[ScenarioId, bool], _Fixture] = {
                 "STAFFING",
                 "OR turnover",
                 0.85,
-                "Without that float coverage, turnover rises from 24.2 to 33.8 min.",
+                "Without that float coverage, turnover rises from 21.0 to 28.8 min.",
             ),
             (
                 "HR",
@@ -144,16 +154,16 @@ _FIXTURES: dict[tuple[ScenarioId, bool], _Fixture] = {
             ),
         ],
         notes=[
-            "Net impact = $30.7K payroll saved minus $179.2K contribution margin lost "
-            "on 84 fewer cases."
+            "Net quarterly margin impact (not gross revenue) = ~$30.7K payroll saved minus "
+            "$179.2K contribution margin lost on 85 fewer cases."
         ],
         runtime_ms=2130,
     ),
     ("fire_sarah", False): _Fixture(
         metrics={
-            "quarterly_cases": _Metric("cases", 542, 538),
-            "turnover_min": _Metric("min", 24.2, 24.5),
-            "quarterly_revenue_usd": _Metric("usd", 3_460_000, 3_434_500),
+            "quarterly_cases": _Metric("cases", 561, 557),
+            "turnover_min": _Metric("min", 21.0, 21.3),
+            "quarterly_revenue_usd": _Metric("usd", 3_460_000, 3_435_300),
             "rn_payroll_usd": _Metric("usd", 368_400, 337_700),
             "net_quarterly_impact_usd": _Metric("usd", 0, 14_200),
         },
@@ -171,7 +181,10 @@ _FIXTURES: dict[tuple[ScenarioId, bool], _Fixture] = {
                 "Remaining RNs absorb the vacated shifts with modest overtime.",
             ),
         ],
-        notes=["Net impact = $30.7K payroll saved minus $16.5K backfill overtime and lost margin."],
+        notes=[
+            "Net quarterly margin impact (not gross revenue) = ~$30.7K payroll saved minus "
+            "$16.5K backfill overtime and lost margin."
+        ],
         runtime_ms=1330,
     ),
     ("add_staff_10pct", True): _Fixture(
@@ -230,10 +243,10 @@ _FIXTURES: dict[tuple[ScenarioId, bool], _Fixture] = {
     ),
     ("cv_supply_savings", True): _Fixture(
         metrics={
-            "supply_waste_cost_usd": _Metric("usd", 378_000, 84_000),
+            "supply_waste_cost_usd": _Metric("usd", 373_000, 84_000),
             "opened_unused_rate_pct": _Metric("pct", 22.1, 4.9),
-            "supply_spend_usd": _Metric("usd", 2_610_000, 2_316_000),
-            "net_savings_usd": _Metric("usd", 0, 294_000),
+            "supply_spend_usd": _Metric("usd", 2_610_000, 2_321_000),
+            "net_savings_usd": _Metric("usd", 0, 289_000),
         },
         bottlenecks=[
             (

@@ -35,7 +35,7 @@ METRIC_CATALOG: dict[str, tuple[str, bool]] = {
     "float_assist_coverage_pct": ("Float assist coverage", True),
     "quarterly_revenue_usd": ("Quarterly revenue", True),
     "rn_payroll_usd": ("RN payroll (quarter)", False),
-    "net_quarterly_impact_usd": ("Net quarterly impact", True),
+    "net_quarterly_impact_usd": ("Net quarterly margin impact", True),
     "cases_per_day": ("Cases per day (+10% RNs)", True),
     "instrument_wait_min": ("Instrument wait (+10% RNs)", False),
     "net_margin_impact_usd": ("Net margin (+10% RNs)", True),
@@ -196,27 +196,31 @@ def _or3_on(v: _Values) -> Narrative:
 
 def _or3_off(v: _Values) -> Narrative:
     return (
-        "Back-office logs show OR-3 turnover delays but not why",
-        f"The EHR only records a generic TURNOVER_DELAY. A general turnover push moves average "
-        f"delay from {v.base('avg_delay_min')} to {v.new('avg_delay_min')}, a negligible gain.",
+        "Back-office logs show OR-3 stockouts and delays but cannot connect them",
+        f"The ERP logs end-of-day SKU-007 stockouts and the EHR logs a generic TURNOVER_DELAY. "
+        f"Without camera telemetry nothing proves staff leave the room mid-case, or quantifies "
+        f"the 14.5 min surgical stall seen with cameras on. A general turnover push moves "
+        f"average delay only from {v.base('avg_delay_min')} to {v.new('avg_delay_min')}.",
         "Turn on OR camera telemetry to find the root cause before spending on turnover fixes.",
     )
 
 
 def _sarah_on(v: _Values) -> Narrative:
     return (
-        f"Letting Sarah Chen go nets {v.new('net_quarterly_impact_usd')} this quarter",
+        f"Letting Sarah Chen go: {v.new('net_quarterly_impact_usd')} net quarterly margin impact",
         f"Sarah covers 65% of cross-room float assists. Without her, turnover rises from "
         f"{v.base('turnover_min')} to {v.new('turnover_min')} and quarterly cases fall from "
-        f"{v.base('quarterly_cases')} to {v.new('quarterly_cases')}, far outweighing the "
-        f"{v.diff('rn_payroll_usd')} payroll saving.",
+        f"{v.base('quarterly_cases')} to {v.new('quarterly_cases')}. Net quarterly margin "
+        f"impact is {v.new('net_quarterly_impact_usd')} after {v.diff('rn_payroll_usd')} in "
+        f"payroll savings. This is margin, not gross revenue.",
         "Rehire or replace Sarah's float role, and cross-train at least two RNs to cover it.",
     )
 
 
 def _sarah_off(v: _Values) -> Narrative:
     return (
-        f"HR and payroll data suggest the departure saves {v.new('net_quarterly_impact_usd')}",
+        f"HR and payroll data suggest a {v.new('net_quarterly_impact_usd')} net quarterly "
+        f"margin gain",
         f"Back-office records show EMP-014 as 1 of 12 identical RN circulators. The model sees "
         f"{v.diff('rn_payroll_usd')} in payroll savings, partly offset by backfill, and almost "
         f"no change in throughput. It cannot see float coverage at all.",

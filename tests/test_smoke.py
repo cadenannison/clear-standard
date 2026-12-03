@@ -75,20 +75,40 @@ def test_simulate_is_deterministic(scenario_id):
 def test_or3_camera_telemetry_reveals_root_cause():
     on, off = simulate("or3_bottleneck", True), simulate("or3_bottleneck", False)
     assert "SKU-007" in on.plain_language_summary
-    assert "SKU-007" not in off.model_dump_json()
-    assert card(on, "OR-3 PM Ortho avg delay").scenario_value == "5.6 min"
-    assert card(on, "OR-3 PM Ortho avg delay").sentiment == "positive"
-    assert card(off, "OR-3 PM Ortho avg delay").sentiment == "neutral"
+    assert "end-of-day SKU-007 stockouts" in off.plain_language_summary
+    assert "nothing proves staff leave the room mid-case" in off.plain_language_summary
+    assert all(b.source_system != "CV_SENSOR" for b in off.top_bottlenecks)
+    on_delay, off_delay = (card(p, "OR-3 PM Ortho avg delay") for p in (on, off))
+    assert (on_delay.baseline_value, on_delay.scenario_value) == ("11.5 min", "3.2 min")
+    assert (off_delay.baseline_value, off_delay.scenario_value) == ("11.5 min", "10.4 min")
+    # 10.4 is a 9.6% gain, above the interpreter's 5% neutral threshold
+    assert (on_delay.sentiment, off_delay.sentiment) == ("positive", "positive")
 
 
 def test_fire_sarah_conclusion_flips_with_camera_telemetry():
     on, off = simulate("fire_sarah", True), simulate("fire_sarah", False)
     assert on.headline != off.headline
-    net_on, net_off = card(on, "Net quarterly impact"), card(off, "Net quarterly impact")
+    net_on, net_off = (
+        card(on, "Net quarterly margin impact"),
+        card(off, "Net quarterly margin impact"),
+    )
     assert (net_on.scenario_value, net_on.sentiment) == ("-$148.5K", "negative")
     assert (net_off.scenario_value, net_off.sentiment) == ("$14.2K", "positive")
-    assert card(on, "Cases per quarter").scenario_value == "458 cases"
+    cases, turnover = card(on, "Cases per quarter"), card(on, "Room turnover")
+    assert (cases.baseline_value, cases.scenario_value) == ("561 cases", "476 cases")
+    assert (turnover.baseline_value, turnover.scenario_value) == ("21.0 min", "28.8 min")
+    assert "not gross revenue" in on.plain_language_summary
     assert card(on, "RN payroll (quarter)").sentiment == "positive"
+
+
+def test_supply_waste_matches_verified_signal():
+    packet = simulate("cv_supply_savings", True)
+    assert card(packet, "Supply waste (18 months)").baseline_value == "$373.0K"
+    assert card(packet, "Net savings (18 months)").scenario_value == "$289.0K"
+
+
+def test_default_operating_hours_match_calibration():
+    assert TwinBaseline.model_fields["operating_hours_per_day"].default == 12.0
 
 
 def test_vending_shutdown_count_scales_with_iterations():
