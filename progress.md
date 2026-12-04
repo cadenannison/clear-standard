@@ -10,7 +10,11 @@ Uncommitted in `~/dev/clear-standard` (`main`).
   instead of a confidence level. The field name is unchanged.
 - `tests/test_interpreter_live.py`: updated the 10 mock packet hashes, after confirming that
   restoring the old badge text reproduces all 10 previous hashes.
-- Checks: `make check` passed (87 tests). In `web/`, `npm run check` and `npm run build` passed
+- Mock packets now differ from `main` only in the `confidence_badge` text; this supersedes the
+  2026-12-03 note that they are byte-identical.
+- Merged Reed's #8: dropped the `fastapi<0.130` pin for #8's pins (`fastapi>=0.165.1`,
+  `opentelemetry-api<1.46`, `requirements.lock`).
+- Checks: `make check` passed (103 tests with #8 merged). In `web/`, `npm run check` and `npm run build` passed
   after `npm ci`. The API health check and the web UI still need a hand test.
 
 ## 2026-12-03: live demo first pass

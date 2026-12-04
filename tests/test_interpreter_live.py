@@ -78,7 +78,9 @@ LIVE = {
     ("vending_machine", False): VENDING_OFF,
 }
 
-# SHA-256 of each mock packet as produced by main before live narratives were added.
+# SHA-256 of each mock packet. They match main except for confidence_badge, which changed
+# on 2026-12-04 from "High/Limited confidence · ..." to "Data: ...". Restoring the old
+# badge text reproduces main's digests.
 MOCK_DIGESTS = {
     "or3_bottleneck.on": "4b052ede631e5250edb128c0ad56c47b911bdaae943581f344052139f39db772",
     "or3_bottleneck.off": "c67d532489ce9d0e07b615020769284488c8ccc23c23b7c1cc8cd6a9149c79a9",
