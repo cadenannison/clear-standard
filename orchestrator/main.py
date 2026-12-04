@@ -2,6 +2,7 @@
 
 import json
 import logging
+import os
 from pathlib import Path
 
 from dotenv import load_dotenv
@@ -21,6 +22,8 @@ from orchestrator.interpreter import build_evidence_packet
 ROOT = Path(__file__).resolve().parents[1]
 CALIBRATION_PATH = ROOT / "data_pipeline" / "data" / "processed" / "calibration_summary.json"
 SCENARIOS_PATH = ROOT / "contracts" / "scenarios.json"
+# 1M live runs take 18s to 2.5min and overrun the MCP client's 60s timeout (engine/README.md).
+DEFAULT_LIVE_MAX_ITERATIONS = 100_000
 
 load_dotenv(ROOT / ".env")
 logger = logging.getLogger(__name__)
@@ -57,6 +60,28 @@ def _load_baseline() -> TwinBaseline:
         return _default_baseline()
 
 
+def _live_max_iterations() -> int:
+    raw = os.getenv("LIVE_MAX_ITERATIONS", "").strip()
+    if not raw:
+        return DEFAULT_LIVE_MAX_ITERATIONS
+    try:
+        return max(int(raw), 100)
+    except ValueError:
+        logger.warning("Ignoring non-integer LIVE_MAX_ITERATIONS=%r", raw)
+        return DEFAULT_LIVE_MAX_ITERATIONS
+
+
+def _effective_iterations(requested: int, mode: str) -> int:
+    """Clamp live runs so one request stays well inside client timeouts; mock is instant."""
+    if mode != "live":
+        return requested
+    cap = _live_max_iterations()
+    if requested > cap:
+        logger.info("Capping live iterations from %d to %d", requested, cap)
+        return cap
+    return requested
+
+
 def _load_scenarios() -> list[dict]:
     return json.loads(SCENARIOS_PATH.read_text(encoding="utf-8"))
 
@@ -87,11 +112,15 @@ def scenarios() -> list[dict]:
 @app.post("/api/simulate", response_model=EvidencePacket)
 def simulate(request: SimulateRequest) -> EvidencePacket:
     scenario = next(s for s in _load_scenarios() if s["scenario_id"] == request.scenario_id)
+    try:
+        mode = get_sim_mode()
+    except SimModeError as error:
+        raise HTTPException(status_code=500, detail=str(error)) from error
     spec = ExperimentSpec(
         scenario_id=request.scenario_id,
         question=scenario["question"],
         include_cv_telemetry=request.include_cv_telemetry,
-        iterations=request.iterations,
+        iterations=_effective_iterations(request.iterations, mode),
         horizon_days=scenario["horizon_days"],
         overrides=scenario["overrides"],
     )

@@ -49,6 +49,8 @@ def run_clinic_simulation(
     """Run a clinic digital twin simulation and return its Evidence Packet.
 
     Set include_cv_telemetry=False to see what back-office logs alone would conclude.
+    In live mode the orchestrator caps iterations at 100,000 (LIVE_MAX_ITERATIONS); the
+    audit receipt reports the count that actually ran.
     """
     payload = {
         "scenario_id": scenario_id,

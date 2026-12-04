@@ -160,3 +160,41 @@ def test_baseline_loads_calibration_file_and_survives_a_corrupt_one():
 def test_mcp_server_exposes_both_tools():
     names = {tool.name for tool in asyncio.run(mcp.list_tools())}
     assert names == {"list_clinic_scenarios", "run_clinic_simulation"}
+
+
+def _capture_specs(monkeypatch) -> list:
+    from engine.adapter import _run_mock
+
+    specs = []
+
+    def fake_run(baseline, spec):
+        specs.append(spec)
+        return _run_mock(spec)
+
+    monkeypatch.setattr(api, "run_simulation", fake_run)
+    return specs
+
+
+def test_live_mode_caps_iterations_at_100k(monkeypatch):
+    monkeypatch.setenv("SIM_MODE", "live")
+    monkeypatch.delenv("LIVE_MAX_ITERATIONS", raising=False)
+    specs = _capture_specs(monkeypatch)
+    packet = simulate("cv_supply_savings", True, iterations=1_000_000)
+    assert specs[-1].iterations == 100_000
+    assert packet.audit_receipt.iterations == 100_000
+    simulate("cv_supply_savings", True, iterations=50_000)
+    assert specs[-1].iterations == 50_000
+
+
+def test_live_cap_is_configurable(monkeypatch):
+    monkeypatch.setenv("SIM_MODE", "live")
+    monkeypatch.setenv("LIVE_MAX_ITERATIONS", "1000000")
+    specs = _capture_specs(monkeypatch)
+    simulate("or3_bottleneck", False, iterations=1_000_000)
+    assert specs[-1].iterations == 1_000_000
+
+
+def test_mock_mode_keeps_1m_iterations(monkeypatch):
+    specs = _capture_specs(monkeypatch)
+    simulate("or3_bottleneck", True, iterations=1_000_000)
+    assert specs[-1].iterations == 1_000_000
