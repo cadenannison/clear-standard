@@ -1,0 +1,12 @@
+{
+  "Simulator Target Bundle": "dev.clinictwin.app",
+  "aps": {
+    "alert": {
+      "title": "Clinic twin finding",
+      "subtitle": "Tap to see the evidence",
+      "body": "OR-3 afternoon Orthopedic cases are starting late again. Sample alert for the simulator."
+    },
+    "sound": "default"
+  },
+  "scenario_id": "or3_bottleneck"
+}
