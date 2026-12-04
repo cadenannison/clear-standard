@@ -5,7 +5,9 @@ export type ScenarioId =
   | "fire_sarah"
   | "add_staff_10pct"
   | "cv_supply_savings"
-  | "vending_machine";
+  | "vending_machine"
+  // Live only: one operations lever per experiment (see engine/translators.py).
+  | "operations";
 
 export interface SimulateRequest {
   scenario_id: ScenarioId;

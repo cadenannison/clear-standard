@@ -124,8 +124,8 @@ export function routeQuestion(text: string): ScenarioId | null {
   return RULES.find((r) => r.about(q) && accountsFor(r))?.id ?? null;
 }
 
-/** Short chip labels for the five scenarios. */
-export const SCENARIO_LABEL: Record<ScenarioId, string> = {
+/** Short chip labels for the five base scenarios ("operations" has no chip; it runs via /api/ask). */
+export const SCENARIO_LABEL: Partial<Record<ScenarioId, string>> = {
   or3_bottleneck: "Why is OR-3 running late?",
   fire_sarah: "Impact of losing Sarah Chen",
   add_staff_10pct: "+10% OR nursing staff",
