@@ -157,9 +157,14 @@ def test_baseline_loads_calibration_file_and_survives_a_corrupt_one():
     simulate("or3_bottleneck", True)
 
 
-def test_mcp_server_exposes_both_tools():
+def test_mcp_server_exposes_its_tools():
     names = {tool.name for tool in asyncio.run(mcp.list_tools())}
-    assert names == {"list_clinic_scenarios", "run_clinic_simulation"}
+    assert names == {
+        "list_clinic_scenarios",
+        "run_clinic_simulation",
+        "list_clinic_experiments",
+        "ask_clinic_twin",
+    }
 
 
 def _capture_specs(monkeypatch) -> list:

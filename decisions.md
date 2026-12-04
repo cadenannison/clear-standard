@@ -2,6 +2,14 @@
 
 The [kickoff summary](docs/meetings/2026-12-02-kickoff-summary.md) records the original demo scope and hosting plan.
 
+## 2026-12-04: free-text chat
+
+- Free-text questions go to `POST /api/ask`. Claude (`claude-opus-5-5`, low effort, server-side refusal fallback) picks one of about 55 hard-coded presets through a JSON schema whose experiment ids are an enum, or answers "no match" with up to three suggestions. It never invents an experiment or a number; the kickoff's "hard-coded questions" decision stands, with more of them.
+- The presets are the five base scenarios plus 50 variants built only from overrides the live engine reads: nurse uplift (5 to 30%), OR-3 tray par level (3 to 6), camera waste target (2 to 10%) and horizon (1 to 18 months). Mock fixtures ignore those overrides, so mock mode offers only the five base presets.
+- When the question names a size or span the catalog lacks, the router picks the closest preset and the answer says what differs. A wrong experiment is treated as worse than no answer.
+- Without `ANTHROPIC_API_KEY` the router reports itself unavailable and the web UI falls back to its local keyword router; nothing else needs the key. `make ask-eval` checks routing against 28 labelled questions with the real API.
+- Python dependencies are pinned in `requirements.lock` (`make setup` installs it, `make lock` regenerates it). `opentelemetry-api` stays below 1.46 because FastAPI 0.165.1 telemetry fails on it.
+
 ## 2026-12-03: live demo first pass
 
 - Live narratives take every number and direction from the `SimulationResult`. A net gain under $5,000, or one whose p10 to p90 range spans zero, gets no recommendation to act.
