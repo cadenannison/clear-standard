@@ -1,0 +1,272 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Daentra Digital Twin — scan the clinic, test anything</title>
+<meta name="description" content="Daentra 3D-scans an entire clinic into a living digital twin, so you can find what to fix today and test any new idea before it touches a patient." />
+<link rel="icon" href="data:," />
+<link rel="stylesheet" href="styles.css?v=5" />
+</head>
+<body>
+
+<header class="nav">
+  <div class="wrap">
+    <a class="brand" href="index.html" aria-label="Daentra home">
+      <span class="brand-mark" aria-hidden="true"><span></span><span></span><span></span><span></span></span>
+      Daentra
+    </a>
+    <nav class="nav-links" aria-label="Main">
+      <a href="#built-on">Why Daentra</a>
+      <a href="#how">How it works</a>
+      <a href="scenarios.html">Test anything</a>
+      <a href="#agents">AI agents</a>
+      <a href="explore.html">Explore the scan</a>
+            <a class="btn btn-primary" href="demo/">See the demo →</a>
+    </nav>
+  </div>
+</header>
+
+<main>
+  <section class="hero">
+    <div class="hero-stage">
+      <canvas id="stage" class="pixel" aria-label="A Daentra camera scans an operating room mid-surgery into its digital twin"></canvas>
+      <video class="pixel hero-fallback" id="fallback" muted loop playsinline poster="assets/hero-poster.png" hidden>
+        <source src="assets/hero.mp4" type="video/mp4" />
+      </video>
+      <a class="explore-pill" href="explore.html">Explore the scan →</a>
+    </div>
+    <div class="wrap">
+      <p class="caption">One room, mid-operation, scanned by a Daentra camera. Now picture every room in the building.</p>
+      <span class="eyebrow">The Daentra digital twin</span>
+      <h1>Your whole clinic, <em>as a digital twin.</em></h1>
+      <p class="lede">We take the camera data Daentra already captures and turn it into a living digital twin of the entire clinic. Find what's slowing you down today, then test any new idea, layout or machine in the twin before it ever touches a patient.</p>
+      <div class="hero-cta">
+        <a class="btn btn-primary" href="demo/">See the demo →</a>
+        <a class="btn btn-ghost" href="#how">How it works</a>
+      </div>
+    </div>
+  </section>
+
+  <section class="band" id="built-on">
+    <div class="wrap">
+      <div class="section-head" style="max-width:820px">
+        <span class="kicker">Built on what already works</span>
+        <h2>Daentra cameras already run in dental sites. We make them a digital twin platform.</h2>
+        <p>We are not starting from zero. Daentra's cameras are already installed and capturing data in dental practices. We build on that same camera data and add the layer that makes it far more valuable: a predictive digital twin.</p>
+      </div>
+      <div class="modes">
+        <article class="mode mode-now">
+          <span class="tag">Today</span>
+          <h3>Cameras in dental sites</h3>
+          <ul>
+            <li>Daentra cameras deployed and proven in dental practices</li>
+            <li>Real camera data already being captured, every day</li>
+            <li>Value tied to each individual site</li>
+          </ul>
+        </article>
+        <article class="mode mode-next">
+          <span class="tag">With the digital twin</span>
+          <h3>A platform for any clinic</h3>
+          <ul>
+            <li><b>Better:</b> the same data becomes a model you can ask questions of</li>
+            <li><b>More scalable:</b> from dental practices to whole clinics and hospitals</li>
+            <li><b>More sellable:</b> customers buy answers and tested decisions, not just cameras</li>
+            <li><b>Smarter over time:</b> every deployment improves every twin</li>
+          </ul>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <section id="how">
+    <div class="wrap">
+      <div class="section-head">
+        <span class="kicker">How it works</span>
+        <h2>From a real clinic to a twin you can experiment on.</h2>
+        <p>The digital twin is the product. Daentra cameras capture the space while work carries on as normal, and the twin goes beyond a 3D picture: it models how people, patients and equipment actually move through the building.</p>
+      </div>
+      <div class="steps">
+        <article class="step">
+          <img class="pixel" src="assets/step-idle.png" alt="An operating room with a surgical team at work" loading="lazy" />
+          <div class="step-body">
+            <span class="step-num">01 · SCAN</span>
+            <h3>Capture every room</h3>
+            <p>Daentra cameras, the same ones already running in dental sites, 3D-scan the clinic during a normal day with no shutdown and no disruption to care.</p>
+          </div>
+        </article>
+        <article class="step">
+          <img class="pixel" src="assets/step-scan.png" alt="A cyan scan line sweeping across the operating room" loading="lazy" />
+          <div class="step-body">
+            <span class="step-num">02 · TWIN</span>
+            <h3>Build the digital twin</h3>
+            <p>Geometry, equipment, staff flow and patient flow are combined into one predictive model of how your clinic really runs.</p>
+          </div>
+        </article>
+        <article class="step">
+          <img class="pixel" src="assets/step-twin.png" alt="The operating room shown as a navy and cyan wireframe twin with data tags" loading="lazy" />
+          <div class="step-body">
+            <span class="step-num">03 · TEST</span>
+            <h3>Ask it anything</h3>
+            <p>Run any what-if inside the twin and get a prediction back, before you spend money or move a single bed.</p>
+          </div>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <section class="band">
+    <div class="wrap">
+      <div class="section-head">
+        <span class="kicker">Not just the OR</span>
+        <h2>The whole clinic, end to end.</h2>
+        <p>The operating room is where we start the story. Daentra scans every space a patient or staff member passes through, because problems rarely stay in one room.</p>
+      </div>
+      <div class="rooms" role="list">
+        <span class="room" role="listitem"><b>■</b> Entrance &amp; waiting room</span>
+        <span class="room" role="listitem"><b>■</b> Reception &amp; triage</span>
+        <span class="room" role="listitem"><b>■</b> Exam rooms</span>
+        <span class="room" role="listitem"><b>■</b> Emergency department</span>
+        <span class="room" role="listitem"><b>■</b> Imaging &amp; radiology</span>
+        <span class="room" role="listitem"><b>■</b> Operating rooms</span>
+        <span class="room" role="listitem"><b>■</b> Recovery &amp; wards</span>
+        <span class="room" role="listitem"><b>■</b> Pharmacy</span>
+        <span class="room" role="listitem"><b>■</b> Labs</span>
+        <span class="room" role="listitem"><b>■</b> Sterile processing</span>
+        <span class="room" role="listitem"><b>■</b> Corridors &amp; elevators</span>
+        <span class="room" role="listitem"><b>■</b> Supply &amp; storage</span>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <div class="wrap">
+      <div class="section-head">
+        <span class="kicker">Two ways to use it</span>
+        <h2>Fix what's happening now. Try what comes next.</h2>
+      </div>
+      <div class="modes">
+        <article class="mode mode-now">
+          <span class="tag">Today · diagnose</span>
+          <h3>See what to fix</h3>
+          <p>The twin watches the clinic as it really runs and points to the problems people have learned to work around.</p>
+          <ul>
+            <li>Bottlenecks in patient flow and waiting times</li>
+            <li>Fall-risk hotspots and unsafe layouts</li>
+            <li>Rooms and equipment sitting idle or overbooked</li>
+            <li>Long walking routes that wear out staff</li>
+          </ul>
+        </article>
+        <article class="mode mode-next">
+          <span class="tag">Tomorrow · experiment</span>
+          <h3>Plug in a new idea</h3>
+          <p>Drop a new machine, layout, schedule or process into the twin and see whether it actually helps, before you commit.</p>
+          <ul>
+            <li>Will a new scanner cut the wait, or just move the queue?</li>
+            <li>Does moving the nurses' station shorten response times?</li>
+            <li>Can we absorb a flu-season surge with this staffing?</li>
+            <li>Is this new workflow faster, and is it safer?</li>
+          </ul>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <section id="anything" class="anything">
+    <div class="wrap">
+      <div class="section-head" style="max-width:860px">
+        <span class="kicker">Test anything</span>
+        <p class="big-claim">Infinite<br /><span>applications.</span></p>
+        <p>Genuinely anything. If it can happen in your clinic, you can try it in the twin first. Pick an idea below to see the kind of answer Daentra gives back.</p>
+        <p><a class="btn btn-primary" href="scenarios.html">Watch an AI test 10,000 scenarios →</a></p>
+      </div>
+      <div class="sim">
+        <div class="chips" role="group" aria-label="Example what-if scenarios" id="chips"></div>
+        <div class="readout" aria-live="polite">
+          <div class="readout-top"><span>Twin simulation</span><span class="badge">Illustrative</span></div>
+          <h3 id="r-title"></h3>
+          <dl class="metrics" id="r-metrics"></dl>
+          <p class="note" id="r-note"></p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="agents">
+    <div class="wrap">
+      <div class="section-head" style="max-width:820px">
+        <span class="kicker">Built for the age of AI agents</span>
+        <h2>AI agents are starting to make decisions. The twin is where they check them first.</h2>
+        <p>An agent that schedules rooms, reorders supplies or reroutes patients needs a safe place to see what its decision will do. Daentra's digital twin gives agents a live, accurate model of the clinic to run every option against, so they act on predicted outcomes instead of guesses.</p>
+      </div>
+      <div class="steps">
+        <article class="step"><div class="step-body">
+          <span class="step-num">01 · SENSE</span>
+          <h3>Live view of the clinic</h3>
+          <p>Daentra camera data keeps the twin in sync with what is actually happening, room by room.</p>
+        </div></article>
+        <article class="step"><div class="step-body">
+          <span class="step-num">02 · SIMULATE</span>
+          <h3>Agents try options in the twin</h3>
+          <p>Before acting, an agent runs its candidate decisions through the twin and compares the predicted results.</p>
+        </div></article>
+        <article class="step"><div class="step-body">
+          <span class="step-num">03 · DECIDE</span>
+          <h3>Act on the best outcome</h3>
+          <p>The best-tested option goes to staff for approval, or runs automatically within limits you set. Every result trains the next decision.</p>
+        </div></article>
+      </div>
+    </div>
+  </section>
+
+  <section id="smarter">
+    <div class="wrap learn">
+      <div>
+        <div class="section-head" style="margin-bottom:28px">
+          <span class="kicker">Gets smarter with every deployment</span>
+          <h2>Every clinic makes every twin better.</h2>
+          <p>Each new scan and each real outcome trains the predictive models. The more clinics use Daentra, the sharper every prediction gets.</p>
+        </div>
+        <ol class="loop">
+          <li><div><b>Scan</b><span>A new clinic is captured and twinned.</span></div></li>
+          <li><div><b>Predict</b><span>The twin forecasts what a change will do.</span></div></li>
+          <li><div><b>Compare</b><span>Real-world results are measured against the forecast.</span></div></li>
+          <li><div><b>Learn</b><span>The models improve, for this clinic and every one after it.</span></div></li>
+        </ol>
+      </div>
+      <div class="learn-media">
+        <img class="pixel" src="assets/step-twin.png" alt="Digital twin of an operating room with floating data tags" loading="lazy" />
+      </div>
+    </div>
+  </section>
+
+  <section class="band cta">
+    <div class="wrap">
+      <h2>Don't guess. Test it in the twin.</h2>
+      <p>See an early version of Daentra running on a scanned room.</p>
+      <a class="btn btn-primary" href="demo/">Open the demo →</a>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <span>© Daentra Digital Twin · Hackathon prototype</span>
+    <span class="mono">Scenario figures on this page are illustrative, not measured results.</span>
+  </div>
+</footer>
+
+<script src="scenarios.js"></script>
+<script>window.__DIORAMA_STATIC = true;</script>
+<script src="assets/twin.js"></script>
+<script>
+  // No WebGL: show the rendered loop instead.
+  if (!window.__diorama) {
+    document.getElementById('stage').hidden = true;
+    const v = document.getElementById('fallback');
+    v.hidden = false;
+    v.play().catch(() => {});
+  }
+</script>
+</body>
+</html>

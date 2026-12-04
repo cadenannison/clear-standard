@@ -1,0 +1,1 @@
+{"name": "or-digital-twin", "private": true, "type": "module", "scripts": {"build": "node build.mjs", "test": "node --test test/*.test.mjs"}, "dependencies": {"esbuild": "^0.28.2", "playwright-core": "^1.65.2", "three": "^0.170.0"}}
