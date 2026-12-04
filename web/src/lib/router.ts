@@ -4,41 +4,38 @@
 // accepts free text.
 //
 // Each scenario is one fixed experiment, so answering a different question with
-// it is worse than not answering. A scenario matches only when all of these hold:
+// it is worse than not answering. A scenario matches only when both hold:
 //   1. the question names what the experiment is about AND what happens to it
 //      (a single keyword such as "late" or "fire" is never enough);
-//   2. it does not name something the experiment does not model (another person,
-//      role, room, percentage, ...);
-//   3. if it proposes an action ("should we X", "what if we X"), X is an action
-//      that experiment covers.
+//   2. every word is one that experiment accounts for. Any other word (a second
+//      person, another role, room, service line, number, time or cause) may change
+//      the question, so the answer is "no match".
 import type { ScenarioId } from "@/contracts/types";
 
 interface Rule {
   id: ScenarioId;
   about: (q: string) => boolean;
-  excludes?: RegExp[];
-  actions: RegExp;
+  horizon?: RegExp; // the experiment's own time span; numbers elsewhere stay unknown
+  words: Set<string>;
 }
 
 const has = (q: string, ...all: RegExp[]) => all.every((re) => re.test(q));
+const words = (list: string) => new Set(list.split(/\s+/));
 
-// Changes and topics that none of the five experiments model.
-const UNMODELED: RegExp[] = [
-  /\b(weekend|saturday|sunday|holiday|overnight|night shift)s?\b/,
-  /\b(open(ing)?|build(ing)?|clos(e|ing)) (a|an|another|the|new|more|one|two|second|third|fourth|fifth|sixth)\b/,
-  /\b(salar(y|ies)|wages?|bonus(es)?|pay (raise|cut)s?|price[ds]?|pricing|billing|claims|parking)\b/,
-];
+// Grammar words that do not change which experiment is being asked about.
+const COMMON = words(`a an the is are am was were be been being do does did has have had will would could can should
+  shall may might we our us i you they it its this that these those there here what why how when if happen happens
+  to of in on at for from by with without over and or so then just keep keeps about impact effect affect look tell me
+  show please going get clinic`);
 
-const OTHER_ROLES = /\b(surgeons?|an(a)?esth\w*|doctors?|physicians?|scrub tech\w*|coordinators?|receptionists?|managers?|janitors?)\b/;
-// Any operating room other than OR-3.
-const OTHER_ROOM = /\b(or-|operating room #? ?|room #? ?|theat(re|er) #? ?)(?!(3|three)\b)(\d+|one|two|four|five|six)\b|\bor(?!3\b)\d+\b/;
+const QUARTER = /\b((over|for) )?(the )?((next|past|last) )?((three|3) months|90 days|quarter)\b/g;
 
 // "SARAH" stands for the one employee the departure experiment models.
 const SARAH_LEAVES: RegExp[] = [
   /\b(fir(e|es|ed|ing)|terminat\w*|dismiss\w*|los(e|es|ing|t)|remov(e|es|ed|ing)|without|replac(e|es|ed|ing)|la(y|ys|id|ying) off) (our |the |nurse |rn )*SARAH\b/,
   /\blet(s|ting)? (our |the |nurse |rn )*SARAH go\b(?! (home|early|on|to)\b)/,
   /\b(let(ting)? go of|departure of|resignation of|loss of|exit of) SARAH\b/,
-  /\bSARAH('s)? (departure|resignation|exit|termination)\b/,
+  /\bSARAH (departure|resignation|exit|termination)\b/,
   /\bSARAH( (just|has|had|is|was|gets|got|been|being|will|would|might|may|decides|decided|to|going|about|suddenly))* (quit\w*|resign\w*|retir\w*|leav(es|e|ing)|left|gone|fired|terminated|laid off|let go|no longer|(gave|gives|put in|puts in|handed in) (her )?(notice|resignation))\b(?! (early|for lunch|the room))/,
 ];
 
@@ -49,27 +46,31 @@ const RULES: Rule[] = [
   {
     id: "vending_machine",
     about: (q) => /\bvending\b/.test(q) || has(q, /\b(sell\w*|sold)\b/, /\b(parts?|implants?|instruments?|surgical suppl\w*)\b/, /\b(patients?|lobby)\b/),
-    excludes: [/\b(snacks?|drinks?|coffee|soda|food|candy)\b/],
-    actions: /^(sell|sold|install|put|add|plac|buy|bought|get|got|set|had|have|use)/,
+    horizon: QUARTER,
+    words: words(`vending machine machines lobby sell sells selling sold surgical part parts implant implants
+      instrument instruments supply supplies patient patients revenue money earn make change changes install put add
+      place buy set up use`),
   },
   {
     id: "fire_sarah",
     about: (q) => SARAH_LEAVES.some((re) => re.test(q)),
-    excludes: [OTHER_ROLES],
-    actions: /^(let|fir|los|remov|terminat|dismiss|lay|laid|replac|do|did|cover|handle)/,
+    horizon: QUARTER,
+    words: words(`SARAH nurse rn circulator her she let lets letting go fire fires fired firing terminate terminated
+      terminating termination dismiss dismissed dismissing lose loses losing lost loss remove removes removed removing
+      replace replaced replacing lay lays laid laying off quit quits quitting resign resigns resigned resignation
+      retire retires retired retiring leave leaves leaving left gone no longer gave gives put puts handed notice
+      departure exit decides decided suddenly yesterday today operational operations financial revenue cost costs
+      team cover handle`),
   },
   {
     id: "add_staff_10pct",
     about: (q) =>
       has(q, /\b(nurs(e|es|ing)|rns?|circulators?|staff(ing)?|sterile (processing )?tech\w*)\b/) &&
-      has(q, /\b(increas\w*|add(s|ed|ing)?|hir(e|es|ed|ing)|more|extra|additional|boost\w*|expand\w*|grow\w*)\b|\+ ?\d/),
-    excludes: [
-      OTHER_ROLES,
-      /\b(?!10 ?(%|percent))\d+(\.\d+)? ?(%|percent)/,
-      /\b(five|fifteen|twenty|thirty|forty|fifty) percent\b/,
-      /\b(decreas\w*|reduc\w*|cut(s|ting)?|fewer|less|fir(e|ed|ing)|lay(ing)? off)\b/,
-    ],
-    actions: /^(increas|add|hir|bring|brought|expand|boost|grow|grew|staff|rais|had|have|get|got|onboard|recruit)/,
+      has(q, /\b(increas\w*|add(s|ed|ing)?|hir(e|es|ed|ing)|more|extra|additional|boost\w*|expand\w*|grow\w*)\b|\b10%/),
+    horizon: QUARTER,
+    words: words(`nurse nurses nursing rn rns circulator circulators staff staffing headcount team sterile processing
+      tech techs technician technicians increase increases increased increasing add adds added adding hire hires hired
+      hiring more extra additional another boost expand grow bring onboard recruit planning plan operating room 10%`),
   },
   {
     id: "cv_supply_savings",
@@ -78,42 +79,49 @@ const RULES: Rule[] = [
       /\bpreference cards?\b/.test(q) ||
       has(q, /\bauto(matic\w*|mat(e|ed|ing|ion))?\b/, SUPPLY) ||
       has(q, /\b(suppl(y|ies)|consumables?)\b/, /\b(waste[ds]?|savings?|save|costs?|spend(ing)?)\b/),
-    actions: /^(let|use|allow|auto|adjust|tun|reduc|cut|sav|lower|updat|turn|appl|enabl|track|stop|had|have)/,
+    horizon: /\b((over|for) )?(the )?(next )?(18|eighteen) (months|mo)\b/g,
+    words: words(`camera cameras telemetry computer vision cv sensor sensors surgical supply supplies consumable
+      consumables inventory reorder reorders reordering orders par level levels preference card cards waste wasted
+      savings save saving cost costs spend spending auto automatic automatically automate automated automating
+      automation adjust adjusts adjusted adjusting tune tunes tuning update updates updating reduce reduces reducing
+      cut cuts cutting lower lowers lowering let lets use uses using allow allows turn apply enable track much`),
   },
   {
     id: "or3_bottleneck",
     about: (q) =>
-      has(q, /\bor[ -]?3\b|\b(operating )?room (3|three)\b|\borthop(a)?edic\w*|\bortho\b|\bafternoons?\b/, /\b(late|lateness|delay\w*|behind|bottleneck\w*|overrun\w*|running (over|long)|slow\w*|on[ -]time|backed up)\b/) ||
+      has(q, /\bor3\b|\borthop(a)?edic\w*|\bortho\b|\bafternoons?\b/, /\b(late|lateness|delay\w*|behind|bottleneck\w*|overrun\w*|running (over|long)|slow\w*|on time|backed up)\b/) ||
       has(q, /\bpast (three|3) months\b/, /\b(late|delay\w*|gone (well|wrong)|went (well|wrong))\b/),
-    excludes: [OTHER_ROOM],
-    actions: /^(fix|reduc|solv|stop|cut|address|prevent|rais|increas|stock|look|investigat|understand|improv|get|got|keep|avoid|eliminat|speed|shorten|do|see|know|find|had|have)/,
+    horizon: QUARTER,
+    words: words(`or3 ortho orthopedic orthopaedic orthopedics orthopaedics afternoon afternoons case cases surgery
+      surgeries procedure procedures run runs running late lateness delay delays delayed behind schedule bottleneck
+      bottlenecks overrun overruns overrunning slow slower time backed up long start starts starting gone went go well
+      wrong not always often still cause causes causing reason reasons fix reduce solve stop cut address prevent raise
+      increase stock investigate understand improve avoid eliminate speed shorten see know find par level sku 007
+      arthroscopy tray trays auto reorder`),
   },
 ];
 
 function normalize(text: string): string {
-  const raw = text.replace(/[‘’]/g, "'").replace(/\s+/g, " ").trim();
-  // A different surname means a different person ("Sarah Connor").
-  const named = raw.replace(/\b[Ss]arah (?!Chen\b)(?=[A-Z][a-z])(?!(Quit|Resign|Leav|Left|Go|Just|Has|Is|Was|Fired|Retir))/g, "someone ");
-  return named
+  return text
     .toLowerCase()
-    .replace(/ ?\(emp-014\)/g, "")
-    .replace(/\bsarah( chen)?\b|\bemp-014\b/g, "SARAH");
-}
-
-/** Verbs the asker proposes to do: "should we open ...", "what if we fire ...". */
-function proposedActions(q: string): string[] {
-  const re = /\b(?:(?:should|could|can|shall) we|if we) (?:(?:just|also|only|actually|now|really|simply|ever|were to|decide[ds]? to|start(?:ed)?|try to|tried to|want(?:ed)? to|need(?:ed)? to) )*([a-z]+)/g;
-  return Array.from(q.matchAll(re), (m) => m[1]);
+    .replace(/[\u2018\u2019]/g, "'")
+    .replace(/[\ud800-\udfff]/g, "") // emoji
+    .replace(/n't\b/g, " not")
+    .replace(/'re\b/g, " are")
+    .replace(/\bemp-014\b|\bsarah( chen)?\b/g, "SARAH")
+    .replace(/SARAH \(SARAH\)/g, "SARAH")
+    .replace(/'s\b/g, "")
+    .replace(/\b(or[ -]?3|(operating )?room (3|three))\b/g, "or3")
+    .replace(/\b(10 ?(%|percent)|ten percent)/g, "10%")
+    .replace(/[^a-z0-9%]+/gi, " ")
+    .trim();
 }
 
 export function routeQuestion(text: string): ScenarioId | null {
   const q = normalize(text);
-  if (UNMODELED.some((re) => re.test(q))) return null;
-  const proposed = proposedActions(q);
-  const rule = RULES.find(
-    (r) => r.about(q) && !r.excludes?.some((re) => re.test(q)) && proposed.every((verb) => r.actions.test(verb)),
-  );
-  return rule?.id ?? null;
+  const accountsFor = (r: Rule) =>
+    (r.horizon ? q.replace(r.horizon, " ") : q).split(" ").every((w) => !w || COMMON.has(w) || r.words.has(w));
+  return RULES.find((r) => r.about(q) && accountsFor(r))?.id ?? null;
 }
 
 /** Short chip labels for the five scenarios. */
