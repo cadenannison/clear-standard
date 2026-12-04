@@ -2,6 +2,15 @@
 
 The [kickoff summary](docs/meetings/2026-12-02-kickoff-summary.md) records the original demo scope and hosting plan.
 
+## 2026-12-04: wider preset catalog
+
+- The live catalog grows from 55 to 131 presets. Each still runs only overrides the engine reads, and Claude still only picks from the list.
+- One new scenario id, `operations`, instead of one per lever: it keeps the contract change to a single additive value (mirrored in `contracts/types.ts` and the web copy). Each `operations` experiment changes exactly one thing the simulator already models: same-day cancellations (`cancel_rate_scale`), booked cases per day (`daily_cases_delta`), turnover (`turnover_delta_min`), start lateness (`start_delay_scale`), a closed room (`close_room`), staff call-outs (`callout_scale`) or sterile processing techs (`sterile_tech_delta`). Its net margin is revenue change minus OR overtime, RN payroll and backfill, and any added techs' wages. It is live only; `POST /api/simulate` answers 404 for it because it has no base question.
+- The existing scenarios take new overrides: nurse cuts and headcount changes (`rn_circulator_count_delta`; `compare_sterile_tech_plus_1` is now honoured), Sarah Chen variants (`key_employee_change`: `replace`, `half_shifts`, `all_shifts`), an OR-3 par level cut to 1, and more horizons.
+- `operations` experiments that change cancellations, volume or rooms do change case counts, unlike the 2026-12-03 scenarios.
+- Still not covered, because the data or model lacks it: named nurses other than Sarah Chen (no per-person data), supply problems in rooms other than OR-3, adding a room, longer hours, block scheduling and case mix. The router answers "no match" for these.
+- Reed approved editing `engine/` for this; Isaac reviews those changes before merge.
+
 ## 2026-12-04: free-text chat
 
 - Free-text questions go to `POST /api/ask`. Claude (`claude-opus-5-5`, low effort, server-side refusal fallback) picks one of about 55 hard-coded presets through a JSON schema whose experiment ids are an enum, or answers "no match" with up to three suggestions. It never invents an experiment or a number; the kickoff's "hard-coded questions" decision stands, with more of them.
