@@ -1,0 +1,32 @@
+{
+  "name": "clinic-twin-web",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "sync-contracts": "node scripts/sync-contracts.mjs",
+    "check-contracts": "node scripts/sync-contracts.mjs --check",
+    "predev": "node scripts/sync-contracts.mjs",
+    "dev": "next dev -p 3000",
+    "prebuild": "node scripts/sync-contracts.mjs",
+    "build": "next build",
+    "start": "next start",
+    "lint": "eslint",
+    "typecheck": "tsc --noEmit",
+    "check-router": "node scripts/check-router.mjs",
+    "check": "node scripts/sync-contracts.mjs --check && node scripts/check-router.mjs && tsc --noEmit && eslint"
+  },
+  "dependencies": {
+    "react": "19.1.0",
+    "react-dom": "19.1.0",
+    "next": "15.5.29"
+  },
+  "devDependencies": {
+    "typescript": "^5",
+    "@types/node": "^20",
+    "@types/react": "^19",
+    "@types/react-dom": "^19",
+    "eslint": "^9",
+    "eslint-config-next": "15.5.29",
+    "@eslint/eslintrc": "^3"
+  }
+}
