@@ -291,6 +291,22 @@ def _variant(arm: dict, name: str, **changes) -> dict:
     return copy
 
 
+# horizon_days -> (the whole span, the span as a repeated unit) for finding text
+_SPANS = {
+    30: ("the month", "months"),
+    60: ("the two months", "two-month periods"),
+    90: ("the quarter", "quarters"),
+    180: ("the six months", "six-month periods"),
+    365: ("the year", "years"),
+    540: ("the 18 months", "18-month periods"),
+}
+
+
+def _span(spec: ExperimentSpec) -> tuple[str, str]:
+    days = spec.horizon_days
+    return _SPANS.get(days, (f"the {days} days", f"{days}-day periods"))
+
+
 def _clamp(value: float) -> float:
     return round(min(max(value, 0.0), 1.0), 2)
 
@@ -517,7 +533,7 @@ def _add_staff(read: _Reader, spec: ExperimentSpec, base: dict, cv: bool, days: 
             "RN circulator headcount",
             0.0 if rn_net <= 0 else 0.5,
             f"Rooms already have a circulator on all but short-staffed days, so {uplift - 1:.0%} "
-            f"more nurses changes the quarter by ${rn_net:,.0f}.",
+            f"more nurses changes {_span(spec)[0]} by ${rn_net:,.0f}.",
         )
         if not cv:
             return [
@@ -691,7 +707,8 @@ def _vending_machine(read: _Reader, spec: ExperimentSpec, base: dict, cv: bool, 
                 "EHR",
                 "CMS compliance",
                 shutdown / 100,
-                f"Regulators shut the clinic down in {shutdown:.1f}% of simulated quarters.",
+                f"Regulators shut the clinic down in {shutdown:.1f}% of simulated "
+                f"{_span(spec)[1]}.",
             ),
             _finding(
                 "SUPPLY_CHAIN",
