@@ -21,7 +21,18 @@ from contracts.schemas import ExperimentPreset
 
 logger = logging.getLogger(__name__)
 
-DEFAULT_MODEL = "claude-opus-5-5"
+# Picking one id from a list is a small classification task: Haiku is fast and cheap enough
+# for a live chat. Set ASK_MODEL to use another model.
+DEFAULT_MODEL = "claude-haiku-5-5"
+# Models that accept the server-side refusal fallback. Claude Haiku 5.5 has none: a refusal
+# there ends with stop_reason "refusal", which the router reports as unavailable.
+_FALLBACK_MODELS = {
+    "claude-opus-5-5",
+    "claude-opus-5",
+    "claude-sonnet-5-5",
+    "claude-fable-5-2",
+    "claude-fable-5-1",
+}
 NO_MATCH = "none"
 MAX_SUGGESTIONS = 3
 
@@ -124,12 +135,17 @@ def _client() -> anthropic.Anthropic:
 def route(question: str, presets: list[ExperimentPreset]) -> Route:
     """Pick the preset that answers `question`, or none. Never raises."""
     try:
+        model = _model()
+        fallback = (
+            # Re-run on a fallback model if a safety classifier declines.
+            {"betas": ["server-side-fallback-2026-07-01"], "fallbacks": "default"}
+            if model in _FALLBACK_MODELS
+            else {}
+        )
         response = _client().beta.messages.create(
-            model=_model(),
+            model=model,
             max_tokens=4096,
-            # Claude Opus 5.5: re-run on a fallback model if a safety classifier declines.
-            betas=["server-side-fallback-2026-07-01"],
-            fallbacks="default",
+            **fallback,
             output_config={
                 "effort": "low",
                 "format": {"type": "json_schema", "schema": _schema(presets)},

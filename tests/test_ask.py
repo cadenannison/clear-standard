@@ -218,9 +218,9 @@ def test_route_request_constrains_the_answer_to_the_catalog(monkeypatch):
         *[p.experiment_id for p in presets],
         "none",
     ]
-    assert call["model"] == "claude-opus-5-5"
+    assert call["model"] == "claude-haiku-5-5"
     assert call["output_config"]["effort"] == "low"
-    assert call["fallbacks"] == "default"
+    assert "fallbacks" not in call  # Claude Haiku 5.5 has no server-side fallback
     assert call["messages"] == [{"role": "user", "content": "vending machine in the lobby?"}]
     assert all(p.experiment_id in call["system"][0]["text"] for p in presets)
 
@@ -330,3 +330,13 @@ def test_ran_answer_carries_the_camera_note(monkeypatch):
     res = ask(question="without cameras, what if Sarah leaves?", include_cv_telemetry=True)
     assert res.matched and res.packet.audit_receipt.include_cv_telemetry is True
     assert "cameras off" in res.message
+
+
+def test_a_model_with_server_side_fallback_gets_it(monkeypatch):
+    monkeypatch.setenv("ASK_MODEL", "claude-opus-5-5")
+    fake = use_answer(monkeypatch, experiment_id="vending_machine")
+    designer.route("vending machine in the lobby?", presets_for_mode("live"))
+    (call,) = fake.calls
+    assert call["model"] == "claude-opus-5-5"
+    assert call["fallbacks"] == "default"
+    assert call["betas"] == ["server-side-fallback-2026-07-01"]
