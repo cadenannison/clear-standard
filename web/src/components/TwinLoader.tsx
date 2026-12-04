@@ -16,7 +16,7 @@ export function countAt(total: number, elapsedMs: number): number {
 }
 
 export function TwinLoader({ steps, step, iterations }: { steps: string[]; step: number; iterations: number }) {
-  const SIM = 2; // index of the "Simulating" step: counting starts here
+  const SIM = Math.max(0, steps.findIndex((s) => s.includes("{n}"))); // counting starts at the step that runs the simulations
   const done = step >= steps.length;
   const [count, setCount] = useState(0);
   const start = useRef<number | null>(null);
@@ -37,7 +37,7 @@ export function TwinLoader({ steps, step, iterations }: { steps: string[]; step:
     };
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
-  }, [step, done, iterations]);
+  }, [step, done, iterations, SIM]);
 
   return (
     <div className="loader">

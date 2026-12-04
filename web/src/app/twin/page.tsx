@@ -8,12 +8,12 @@ import { Suspense, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import type { EvidencePacket, ScenarioId } from "@/contracts/types";
-import { API_BASE, getHealth, getScenarios, simulate, type Health, type Scenario, type Source } from "@/lib/api";
+import { API_BASE, effectiveIterations, getHealth, LIVE_MAX_ITERATIONS, getScenarios, simulate, type Health, type Scenario, type Source } from "@/lib/api";
 import { routeQuestion, SCENARIO_LABEL } from "@/lib/router";
 import { Evidence } from "@/components/Evidence";
 import { TwinLoader } from "@/components/TwinLoader";
 
-const STEPS = ["Querying 5 clinic feeds", "Calibrating twin", "Simulating {n} shifts", "Verifying evidence receipt"];
+const STEPS = ["Loading calibrated clinic baseline", "Running {n} simulations", "Verifying evidence receipt"];
 const FEEDS = [
   { id: "cv", name: "OR cameras", cv: true },
   { id: "ehr", name: "EHR case log" },
@@ -93,7 +93,7 @@ function Twin() {
     setBusy(true);
     const uid = nextId.current++;
     const rid = nextId.current++;
-    setTurns((ts) => [...ts, { kind: "user", id: uid, text: question }, { kind: "run", id: rid, scenario, cv: cvOn, iterations, step: 0 }]);
+    setTurns((ts) => [...ts, { kind: "user", id: uid, text: question }, { kind: "run", id: rid, scenario, cv: cvOn, iterations: effectiveIterations(iterations, health?.sim_mode), step: 0 }]);
     const t0 = performance.now();
     const call = simulate({ scenario_id: scenario, include_cv_telemetry: cvOn, iterations });
     // The "running simulation" moment: steps tick, then the last one waits for the API,
@@ -121,7 +121,7 @@ function Twin() {
       setTurns((ts) => [
         ...ts,
         { kind: "user", id: nextId.current++, text: q },
-        { kind: "note", id: nid, text: "The demo twin answers five experiments today. Try one of the suggested questions, or ask about OR-3 delays, staffing, a departing employee, supply reordering, or the vending machine." },
+        { kind: "note", id: nid, text: "The demo twin can’t answer that one. It runs five experiments today: why OR-3 runs late, losing Sarah Chen, adding 10% OR nursing staff, camera-tuned supply reordering, and the lobby vending machine. Try one of the suggested questions." },
       ]);
       return;
     }
@@ -177,14 +177,17 @@ function Twin() {
             </ul>
           </section>
           <section>
-            <h2>Simulated shifts</h2>
-            <div className="seg" role="group" aria-label="Number of simulated runs">
+            <h2>Simulation runs</h2>
+            <div className="seg" role="group" aria-label="Number of simulation runs">
               {ITERATIONS.map((n) => (
                 <button key={n} type="button" aria-pressed={iterations === n} onClick={() => setIterations(n)}>
                   {n >= 1_000_000 ? "1M" : `${n / 1000}K`}
                 </button>
               ))}
             </div>
+            {effectiveIterations(iterations, health?.sim_mode) < iterations && (
+              <p className="hint">The live engine runs at most {LIVE_MAX_ITERATIONS.toLocaleString()}.</p>
+            )}
           </section>
           {lastRun && (
             <section>
@@ -199,8 +202,8 @@ function Twin() {
         <main className="chat">
           {turns.length === 0 && (
             <div className="empty">
-              <h1>Ask the twin anything.</h1>
-              <p>Every answer is backed by thousands of simulated shifts of this clinic, not a guess.</p>
+              <h1>Ask one of five clinic experiments.</h1>
+              <p>Every answer is backed by thousands of simulation runs of this clinic, not a guess.</p>
             </div>
           )}
           <div className="thread">
@@ -212,7 +215,7 @@ function Twin() {
               ) : (
                 <div className="msg twin" key={t.id}>
                   {!t.packet && <TwinLoader steps={STEPS} step={t.step} iterations={t.iterations} />}
-                  {t.packet && <Evidence packet={t.packet} source={t.source ?? "api"} />}
+                  {t.packet && <Evidence packet={t.packet} source={t.source ?? "api"} reason={t.error} />}
                 </div>
               ),
             )}

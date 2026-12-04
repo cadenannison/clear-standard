@@ -11,6 +11,7 @@ const SOURCE_NAME: Record<BottleneckFinding["source_system"], string> = {
 };
 
 function Chart({ title, series }: { title: string; series: ChartPoint[] }) {
+  if (series.length === 0) return null;
   const max = Math.max(100, ...series.flatMap((p) => [p.baseline_pct, p.scenario_pct]));
   return (
     <figure className="chart">
@@ -38,7 +39,7 @@ function Chart({ title, series }: { title: string; series: ChartPoint[] }) {
   );
 }
 
-export function Evidence({ packet, source }: { packet: EvidencePacket; source: "api" | "fixtures" }) {
+export function Evidence({ packet, source, reason }: { packet: EvidencePacket; source: "api" | "fixtures"; reason?: string }) {
   const r = packet.audit_receipt;
   return (
     <article className="evidence">
@@ -47,8 +48,13 @@ export function Evidence({ packet, source }: { packet: EvidencePacket; source: "
         <span className={`badge ${r.include_cv_telemetry ? "on" : "off"}`}>
           OR cameras {r.include_cv_telemetry ? "ON" : "OFF"}
         </span>
-        {source === "fixtures" && <span className="badge warn">Recorded result (offline)</span>}
+        {source === "fixtures" && <span className="badge warn">Recording · {r.engine_mode} engine</span>}
       </div>
+      {source === "fixtures" && (
+        <p className="hint" role="status">
+          This is a recorded result from the {r.engine_mode} engine, not a fresh run. Reason: {reason ?? "unknown"}.
+        </p>
+      )}
       <h2 className="ev-headline">{packet.headline}</h2>
       <p className="ev-summary">{packet.plain_language_summary}</p>
       <div className="ev-rec">
@@ -91,7 +97,7 @@ export function Evidence({ packet, source }: { packet: EvidencePacket; source: "
       <details className="receipt">
         <summary>Evidence receipt</summary>
         <dl>
-          <div><dt>Simulated runs</dt><dd>{r.iterations.toLocaleString()}</dd></div>
+          <div><dt>Simulation runs</dt><dd>{r.iterations.toLocaleString()}</dd></div>
           <div><dt>Horizon</dt><dd>{r.horizon_days} days</dd></div>
           <div><dt>Seed</dt><dd>{r.seed}</dd></div>
           <div><dt>Runtime</dt><dd>{r.runtime_ms.toLocaleString()} ms</dd></div>

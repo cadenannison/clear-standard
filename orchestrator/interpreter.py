@@ -1,12 +1,15 @@
 """Turns a SimulationResult into an EvidencePacket.
 
-Narration is deterministic and needs no LLM API key.
+Narration is deterministic and needs no LLM API key. Mock results use fixed scripts; live
+results use narratives that branch on the sign and size of every change they describe.
 """
 
+import re
 from collections.abc import Callable
 
 from contracts.schemas import (
     AuditReceipt,
+    BottleneckFinding,
     ChartPoint,
     DeltaCard,
     EvidencePacket,
@@ -59,6 +62,53 @@ PRIMARY_METRIC: dict[ScenarioId, str] = {
     "vending_machine": "quarterly_revenue_usd",
 }
 
+# Live "net" metrics have a zero baseline, which cannot anchor a chart, so live runs chart a
+# metric with a real baseline instead.
+LIVE_PRIMARY_METRIC: dict[tuple[ScenarioId, bool], str] = {
+    ("or3_bottleneck", True): "avg_delay_min",
+    ("or3_bottleneck", False): "avg_delay_min",
+    ("fire_sarah", True): "turnover_min",
+    ("fire_sarah", False): "rn_payroll_usd",
+    ("add_staff_10pct", True): "sterile_alt_instrument_wait_min",
+    ("add_staff_10pct", False): "cases_per_day",
+    ("cv_supply_savings", True): "supply_waste_cost_usd",
+    ("cv_supply_savings", False): "supply_waste_cost_usd",
+    ("vending_machine", True): "quarterly_revenue_usd",
+    ("vending_machine", False): "quarterly_revenue_usd",
+}
+
+# Live metrics that mean something narrower than their catalog label.
+LIVE_LABELS: dict[tuple[ScenarioId, bool, str], str] = {
+    # Without cameras the engine reports ERP rush-order cost under the waste key.
+    ("cv_supply_savings", False, "supply_waste_cost_usd"): "ERP rush-order cost (18 months)",
+}
+
+# horizon_days -> (label span, adjective, "over ..." phrase) for live wording
+_PERIODS: dict[int, tuple[str, str, str]] = {
+    30: ("month", "monthly", "the month"),
+    60: ("2 months", "two-month", "two months"),
+    90: ("quarter", "quarterly", "the quarter"),
+    180: ("6 months", "six-month", "six months"),
+    365: ("year", "annual", "the year"),
+    540: ("18 months", "18-month", "18 months"),
+}
+
+# Live labels whose period is in the name, for horizons other than a quarter.
+_LIVE_PERIOD_LABELS: dict[str, str] = {
+    "quarterly_cases": "Cases ({span})",
+    "quarterly_revenue_usd": "Revenue ({span})",
+    "net_quarterly_impact_usd": "Net margin impact ({span})",
+}
+
+
+def _period(days: int) -> tuple[str, str, str]:
+    return _PERIODS.get(days, (f"{days} days", f"{days}-day", f"{days} days"))
+
+
+def _rn_pct(overrides: dict | None) -> int:
+    return round(100 * float((overrides or {}).get("rn_circulator_pct_delta", 0.1)))
+
+
 # Changes smaller than this share of the baseline read as noise.
 _NEUTRAL_THRESHOLD = 0.05
 
@@ -84,12 +134,19 @@ def _format(value: float, unit: str) -> str:
         return f"{value:.1f}%"
     if unit == "min":
         return f"{value:.1f} min"
+    if unit == "cases":
+        return f"{value:,.0f} cases"
     return f"{_number(value)} {unit}"
 
 
-def _format_delta(base: float, new: float, unit: str) -> str:
+def _format_delta(base: float, new: float, unit: str, live: bool = False) -> str:
+    if live:
+        if _format(base, unit) == _format(new, unit):
+            return "no change"
+        if unit == "cases":
+            base, new = round(base), round(new)
     delta = round(new - base, 4)
-    if delta == 0:
+    if delta == 0 or (unit == "cases" and round(delta) == 0):
         return "no change"
     sign = "+" if delta > 0 else "-"
     if unit == "pct":
@@ -110,23 +167,36 @@ def _sentiment(key: str, base: float, new: float) -> str:
     return "positive" if (delta > 0) == higher_is_better else "negative"
 
 
-def _label(key: str) -> str:
-    return METRIC_CATALOG[key][0] if key in METRIC_CATALOG else key.replace("_", " ").title()
+def _label(key: str, res: SimulationResult, overrides: dict | None = None) -> str:
+    label = METRIC_CATALOG[key][0] if key in METRIC_CATALOG else key.replace("_", " ").title()
+    if res.engine_mode != "live":
+        return label
+    label = LIVE_LABELS.get((res.scenario_id, res.include_cv_telemetry, key), label)
+    span = _period(res.horizon_days)[0]
+    if res.horizon_days != 90 and key in _LIVE_PERIOD_LABELS:
+        label = _LIVE_PERIOD_LABELS[key].format(span=span)
+    label = label.replace("(+10% RNs)", f"(+{_rn_pct(overrides)}% RNs)")
+    return re.sub(r"\((quarter|18 months)\)", f"({span})", label)
 
 
-def _delta_cards(res: SimulationResult) -> list[DeltaCard]:
+def _delta_cards(res: SimulationResult, overrides: dict | None = None) -> list[DeltaCard]:
     cards = []
     for key, base in res.baseline_metrics.items():
         new = res.scenario_metrics.get(key)
         if new is None:
             continue
+        live = res.engine_mode == "live"
+        delta = _format_delta(base.mean, new.mean, base.unit, live)
+        sentiment = _sentiment(key, base.mean, new.mean)
+        if live and delta == "no change":
+            sentiment = "neutral"
         cards.append(
             DeltaCard(
-                label=_label(key),
+                label=_label(key, res, overrides),
                 baseline_value=_format(base.mean, base.unit),
                 scenario_value=_format(new.mean, new.unit),
-                delta_display=_format_delta(base.mean, new.mean, base.unit),
-                sentiment=_sentiment(key, base.mean, new.mean),
+                delta_display=delta,
+                sentiment=sentiment,
             )
         )
     return cards
@@ -135,12 +205,16 @@ def _delta_cards(res: SimulationResult) -> list[DeltaCard]:
 def _chart_key(res: SimulationResult) -> str | None:
     shared = [k for k in res.baseline_metrics if k in res.scenario_metrics]
     preferred = PRIMARY_METRIC[res.scenario_id]
-    if preferred in shared:
+    if res.engine_mode == "live":
+        for key in (LIVE_PRIMARY_METRIC[(res.scenario_id, res.include_cv_telemetry)], preferred):
+            if key in shared and res.baseline_metrics[key].p50 != 0:
+                return key
+    elif preferred in shared:
         return preferred
     return next((k for k in shared if res.baseline_metrics[k].p50 != 0), None)
 
 
-def _chart(res: SimulationResult) -> tuple[str, list[ChartPoint]]:
+def _chart(res: SimulationResult, overrides: dict | None = None) -> tuple[str, list[ChartPoint]]:
     key = _chart_key(res)
     if key is None or res.baseline_metrics[key].p50 == 0:
         return "No comparable distribution available", []
@@ -154,7 +228,7 @@ def _chart(res: SimulationResult) -> tuple[str, list[ChartPoint]]:
             scenario_pct=round(getattr(new, bucket) / anchor * 100, 2),
         )
 
-    title = f"{_label(key)}: p10 / p50 / p90 (% of baseline median)"
+    title = f"{_label(key, res, overrides)}: p10 / p50 / p90 (% of baseline median)"
     return title, [point(b) for b in ("p10", "p50", "p90")]
 
 
@@ -298,45 +372,467 @@ _NARRATIVES: dict[tuple[ScenarioId, bool], Callable[[_Values], Narrative]] = {
 }
 
 
-def _generic_narrative(res: SimulationResult) -> Narrative:
-    """Claims only what the result contains, so live output is never narrated from a script."""
+# --- Live narratives ------------------------------------------------------------------------
+# Every number comes from the SimulationResult, and every direction word is chosen from it.
+# A missing metric raises KeyError, which falls back to the generic narrative.
+
+# A change of at least this share of the baseline is large enough to be called a driver.
+_DRIVER_SHARE = 0.25
+_PRICING_NOTE = "OR-minute pricing is assumed."
+# A net dollar gain smaller than this is not worth recommending action on.
+_MATERIAL_USD = 5_000.0
+
+
+class _Live(_Values):
+    def __init__(self, res: SimulationResult, overrides: dict | None = None):
+        super().__init__(res)
+        self.overrides = overrides or {}
+
+    def rn_more(self) -> str:
+        """ "10% more RNs", with the experiment's own uplift."""
+        return f"{_rn_pct(self.overrides)}% more RNs"
+
+    def periodic(self) -> str:
+        """ "quarterly", "annual", ... for the experiment's horizon."""
+        return _period(self.res.horizon_days)[1]
+
+    def mean(self, key: str) -> float:
+        return self.res.scenario_metrics[key].mean
+
+    def trend(self, key: str) -> str:
+        """ "up", "down" or "flat", where flat means both arms print the same value."""
+        if self.base(key) == self.new(key):
+            return "flat"
+        return "up" if self.mean(key) > self.res.baseline_metrics[key].mean else "down"
+
+    def share(self, key: str) -> float:
+        """Size of the change relative to the baseline; infinite when the baseline is zero."""
+        if self.trend(key) == "flat":
+            return 0.0
+        base = self.res.baseline_metrics[key].mean
+        return abs(self.mean(key) - base) / abs(base) if base else float("inf")
+
+    def moves(self, key: str) -> str:
+        trend = self.trend(key)
+        if trend == "flat":
+            return f"holds at {self.base(key)}"
+        if self.share(key) < _NEUTRAL_THRESHOLD:
+            verb = "edges up" if trend == "up" else "edges down"
+        else:
+            verb = "rises" if trend == "up" else "falls"
+        return f"{verb} from {self.base(key)} to {self.new(key)}"
+
+    def sign(self, key: str) -> int:
+        """Sign of an "impact versus today" metric, treating anything under $1 as zero."""
+        value = self.mean(key)
+        return 0 if abs(value) < 0.5 else (1 if value > 0 else -1)
+
+    def material_gain(self, key: str) -> bool:
+        return self.mean(key) >= _MATERIAL_USD
+
+    def unsettled(self, key: str) -> bool:
+        """Whether the p10 to p90 range spans zero."""
+        band = self.res.scenario_metrics[key]
+        return band.p10 < 0 < band.p90
+
+    def range_note(self, key: str) -> str:
+        band = self.res.scenario_metrics[key]
+        if not self.unsettled(key):
+            return ""
+        return (
+            f" The p10 to p90 range runs from {_usd(band.p10)} to {_usd(band.p90)}, so the "
+            f"sign is not settled."
+        )
+
+    def period(self) -> str:
+        return _period(self.res.horizon_days)[2]
+
+
+def _live_or3_on(v: _Live) -> Narrative:
+    trend, share = v.trend("avg_delay_min"), v.share("avg_delay_min")
+    runs = f"Cameras time mid-case supply runs: the average {v.moves('supply_run_min')}."
+    on_time = "on_time_start_pct"
+    starts = (
+        f"hold at {v.base(on_time)}"
+        if v.trend(on_time) == "flat"
+        else f"go from {v.base(on_time)} to {v.new(on_time)}"
+    )
+    detail = (
+        f"With the higher par level, the SKU-007 stockout rate "
+        f"{v.moves('sku007_stockout_rate_pct')}, average OR-3 afternoon Ortho delay "
+        f"{v.moves('avg_delay_min')}, on-time starts {starts}, and overtime cost "
+        f"{v.moves('overtime_cost_usd')}. {_PRICING_NOTE}"
+    )
+    summary = f"{runs} {detail}"
+    par = next(
+        (m[1] for note in v.res.raw_notes if (m := re.search(r"par level to (\d+)", note))), None
+    )
+    target = f" to {par}" if par else ""
+    if trend == "down" and share >= _NEUTRAL_THRESHOLD:
+        role = "drives" if share >= _DRIVER_SHARE else "contributes to"
+        return (
+            f"A missing arthroscopy tray {role} OR-3 delay: fixing stock cuts it from "
+            f"{v.base('avg_delay_min')} to {v.new('avg_delay_min')}",
+            summary,
+            f"Raise the OR-3 SKU-007 Arthroscopy Tray par level{target}.",
+        )
+    if trend == "down":
+        effect = "barely changes OR-3 delay"
+    elif trend == "up":
+        effect = "does not cut OR-3 delay"
+    else:
+        effect = "does not change OR-3 delay"
+    return (
+        f"Raising the SKU-007 par level {effect}: it {v.moves('avg_delay_min')}",
+        summary,
+        "Do not rely on a par level change to fix OR-3 delay; look for another cause.",
+    )
+
+
+def _live_or3_off(v: _Live) -> Narrative:
+    delay, on_time, overtime = "avg_delay_min", "on_time_start_pct", "overtime_cost_usd"
+    stockout = (
+        f"In the ERP inventory count, the SKU-007 stockout rate "
+        f"{v.moves('sku007_stockout_rate_pct')} with the higher par level; that is inventory "
+        f"arithmetic, not an observed effect on cases."
+    )
+    if all(v.trend(key) == "flat" for key in (delay, on_time, overtime)):
+        headline = (
+            f"Back-office data sees OR-3 stockouts and delay ({v.base(delay)}) but cannot link them"
+        )
+        effect = (
+            f"Without cameras, the effect of the par change on delay, on-time starts and "
+            f"overtime is not modelled: the recorded values are replayed, so delay holds at "
+            f"{v.base(delay)}, on-time starts at {v.base(on_time)} and overtime cost at "
+            f"{v.base(overtime)}. That is a modelling assumption, not evidence that a higher "
+            f"par level would not help."
+        )
+    else:
+        headline = f"Back-office data cannot link OR-3 stockouts to delay, which {v.moves(delay)}"
+        effect = (
+            f"Delay {v.moves(delay)}, on-time starts go from {v.base(on_time)} to "
+            f"{v.new(on_time)} and overtime cost {v.moves(overtime)}, but nothing in "
+            f"back-office records connects these to the stockouts."
+        )
+    return (
+        headline,
+        f"{stockout} {effect} {_PRICING_NOTE}",
+        "Enable OR camera telemetry to find the cause of the delay before spending on a fix.",
+    )
+
+
+def _live_sarah_on(v: _Live) -> Narrative:
+    key = "net_quarterly_impact_usd"
+    sign = v.sign(key)
+    saved = v.res.baseline_metrics["rn_payroll_usd"].mean - v.mean("rn_payroll_usd")
+    other = v.mean(key) - saved  # backfill and room time: net impact beyond payroll
+    slower = v.trend("turnover_min") == "up"
+    cause = "slower turnover outweighs" if slower else "backfill and room time outweigh"
+    if sign < 0 and saved > 0:
+        verdict = f"{cause} the payroll saved"
+    elif sign < 0:
+        verdict = "the change costs money"
+    elif sign > 0 and slower:
+        verdict = "the payroll saved outweighs slower turnover"
+    elif sign > 0:
+        verdict = "the change gains money"
+    else:
+        verdict = "the change breaks even"
+    effect = "take back" if other < 0 else "add"
+    summary = (
+        f"Without Sarah Chen, average room turnover {v.moves('turnover_min')}. RN payroll "
+        f"{v.moves('rn_payroll_usd')}, while backfill and changes in room time {effect} "
+        f"{_usd(abs(other))}, for a net {v.periodic()} impact of {v.new(key)}. "
+        f"{v.periodic().capitalize()} case volume {v.moves('quarterly_cases')}. "
+        f"{_PRICING_NOTE}{v.range_note(key)}"
+    )
+    if sign < 0:
+        recommendation = (
+            "Keep Sarah Chen's float coverage in place; cross-train other RNs on it before any "
+            "staffing change."
+        )
+    elif sign > 0:
+        recommendation = (
+            "The model shows a net gain; confirm who would cover Sarah Chen's float assists "
+            "before acting."
+        )
+    else:
+        recommendation = "There is no financial case for the change; keep the current coverage."
+    return (
+        f"Net {v.periodic()} impact of letting Sarah Chen go: {v.new(key)}, as {verdict}",
+        summary,
+        recommendation,
+    )
+
+
+def _live_sarah_off(v: _Live) -> Narrative:
+    key = "net_quarterly_impact_usd"
+    looks = {1: "looks like a gain", -1: "looks like a loss", 0: "looks like break-even"}[
+        v.sign(key)
+    ]
+    summary = (
+        f"HR and payroll data put the net {v.periodic()} impact at {v.new(key)}: RN payroll "
+        f"{v.moves('rn_payroll_usd')}, with backfill and room time netted against it. "
+        f"{v.periodic().capitalize()} case volume {v.moves('quarterly_cases')}. "
+        f"{_PRICING_NOTE} Warning: float "
+        f"coverage is invisible in back-office data, so whatever this nurse contributes across "
+        f"rooms is missing from the figure.{v.range_note(key)}"
+    )
+    return (
+        f"Net {v.periodic()} impact: {v.new(key)} {looks}, but float coverage is invisible",
+        summary,
+        "Do not act on this estimate alone; enable OR camera telemetry to measure float "
+        "coverage first.",
+    )
+
+
+def _live_staff_on(v: _Live) -> Narrative:
+    rn, tech = "net_margin_impact_usd", "sterile_alt_net_margin_impact_usd"
+    wait = "sterile_alt_instrument_wait_min"
+    rn_verb = {1: "gain", -1: "lose", 0: "break even on"}[v.sign(rn)]
+    rn_text = (
+        f"{v.rn_more()} break even on net margin"
+        if v.sign(rn) == 0
+        else f"{v.rn_more()} {rn_verb} {_usd(abs(v.mean(rn)))} in net margin"
+    )
+    tech_text = (
+        "1 sterile processing tech breaks even"
+        if v.sign(tech) == 0
+        else f"1 sterile processing tech {'gains' if v.sign(tech) > 0 else 'loses'} "
+        f"{_usd(abs(v.mean(tech)))}"
+    )
+    summary = (
+        f"With {v.rn_more()}, cases per day {v.moves('cases_per_day')} and instrument wait "
+        f"{v.moves('instrument_wait_min')}; net margin impact is {v.new(rn)}. With 1 sterile "
+        f"processing tech instead, instrument wait {v.moves(wait)}, cases per day "
+        f"{v.moves('sterile_alt_cases_per_day')}, and net margin impact is {v.new(tech)}. "
+        f"{_PRICING_NOTE}{v.range_note(rn)}{v.range_note(tech)}"
+    )
+    tech_wins = v.material_gain(tech) and v.mean(tech) > v.mean(rn)
+    if tech_wins and v.unsettled(tech):
+        recommendation = (
+            "Do not hire yet: 1 sterile processing tech shows a net margin gain on average, but "
+            "its range spans zero. Gather more evidence first."
+        )
+    elif tech_wins and v.trend(wait) == "down":
+        recommendation = f"Hire 1 sterile processing tech instead of adding {v.rn_more()}."
+    elif tech_wins:
+        recommendation = (
+            "The sterile tech option shows the better margin without a shorter instrument wait; "
+            "verify why before hiring."
+        )
+    elif v.material_gain(rn) and v.unsettled(rn):
+        recommendation = (
+            "Do not add RNs yet: they show a net margin gain on average, but the range spans "
+            "zero. Gather more evidence first."
+        )
+    elif v.material_gain(rn):
+        recommendation = (
+            "Adding RNs shows the best net margin here; pilot it before committing to the hire."
+        )
+    else:
+        recommendation = (
+            "Add neither on this evidence: neither option shows a material net margin gain."
+        )
+    return f"Net margin: {rn_text}; {tech_text}", summary, recommendation
+
+
+def _live_staff_off(v: _Live) -> Narrative:
+    key = "net_margin_impact_usd"
+    cases = v.moves("cases_per_day")
+    summary = f"With {v.rn_more()}, net margin impact is {v.new(key)} and cases per day {cases}."
+    if v.trend("cases_per_day") == "flat":
+        summary += (
+            " The chart does not move because this model keeps booked case volume the same when "
+            "nurses are added. No linear gain appears, but that follows from a model "
+            "assumption, not a measurement."
+        )
+    summary += (
+        f" {_PRICING_NOTE} Back-office records do not show what limits the day.{v.range_note(key)}"
+    )
+    if v.sign(key) > 0:
+        recommendation = (
+            "Verify the real constraint with OR camera telemetry before hiring on this margin."
+        )
+    else:
+        recommendation = (
+            "Do not add RNs on this evidence; enable OR camera telemetry to find the real "
+            "constraint."
+        )
+    daily = (
+        f"unchanged at {v.base('cases_per_day')}"
+        if v.trend("cases_per_day") == "flat"
+        else f"at {v.new('cases_per_day')}"
+    )
+    return (
+        f"Net margin of {v.rn_more()}: {v.new(key)}, with cases per day {daily}",
+        summary,
+        recommendation,
+    )
+
+
+def _live_supply_on(v: _Live) -> Narrative:
+    key = "net_savings_usd"
+    sign = v.sign(key)
+    no_rollout = "Do not roll out auto-adjusted preference cards on this evidence."
+    if sign > 0:
+        headline = f"Net savings of {v.new(key)} over {v.period()} from camera-fed preference cards"
+        if not v.material_gain(key):
+            recommendation = (
+                "The net savings are too small to justify a rollout of auto-adjusted preference "
+                "cards on this evidence."
+            )
+        elif v.unsettled(key):
+            recommendation = (
+                "Do not roll out yet: test auto-adjusted preference cards on a small scale, "
+                "because the savings range spans zero."
+            )
+        else:
+            recommendation = "Pilot auto-adjusted preference cards, with surgeon review."
+    elif sign < 0:
+        headline = f"Net savings of {v.new(key)} over {v.period()}: preference cards add cost"
+        recommendation = no_rollout
+    else:
+        headline = f"No net savings over {v.period()} from camera-fed preference cards"
+        recommendation = no_rollout
+    summary = (
+        f"Cameras measure opened-but-unused supplies. With auto-adjusted preference cards, the "
+        f"opened-but-unused rate {v.moves('opened_unused_rate_pct')} and supply waste "
+        f"{v.moves('supply_waste_cost_usd')}, for net savings of {v.new(key)} over "
+        f"{v.period()}.{v.range_note(key)}"
+    )
+    return headline, summary, recommendation
+
+
+def _live_supply_off(v: _Live) -> Narrative:
+    key, cost = "net_savings_usd", "supply_waste_cost_usd"
+    if v.sign(key) == 0:
+        headline = f"Savings over {v.period()} cannot be measured: in-room waste is not observed"
+        savings = "Savings from the preference-card change cannot be measured from this data."
+    else:
+        headline = (
+            f"Back-office data reports {v.new(key)} in net savings over {v.period()}, but "
+            f"in-room waste is not observed"
+        )
+        savings = (
+            f"The reported net savings of {v.new(key)} do not come from observing in-room "
+            f"waste.{v.range_note(key)}"
+        )
+    summary = (
+        f"In-room waste is not observed in back-office data. The cost shown is ERP rush-order "
+        f"cost, which {v.moves(cost)} over {v.period()}. {savings}"
+    )
+    if v.trend(cost) == "flat":
+        summary += (
+            " The chart does not move because the preference-card change has no observed waste "
+            "to act on. This does not show that there is nothing to save."
+        )
+    return (
+        headline,
+        summary,
+        "Enable point-of-care camera detection to measure in-room waste before judging savings.",
+    )
+
+
+def _live_vending(v: _Live) -> Narrative:
+    revenue, shutdown = "quarterly_revenue_usd", "regulatory_shutdown_prob_pct"
+    exposure, breach = "malpractice_exposure_usd", "sterility_breach_prob_pct"
+    shutdowns = round(v.mean(shutdown) / 100 * v.res.iterations)
+    riskier = v.trend(shutdown) == "up"
+    harmful = riskier or v.trend(revenue) == "down" or v.trend(exposure) == "up"
+    plea = " Please don't." if riskier else ""
+    summary = (
+        f"Across {v.res.iterations:,} simulated timelines, regulators shut down the clinic in "
+        f"{shutdowns:,} runs.{plea} Malpractice exposure {v.moves(exposure)}."
+    )
+    if v.res.include_cv_telemetry and breach in v.res.scenario_metrics:
+        summary += f" Simulated camera sterility breach probability {v.moves(breach)}."
+    summary += " The vending sales volume, detection and claim rates are invented."
+    if v.trend(revenue) == "down" and v.share(revenue) >= 0.5:
+        change = f"collapses from {v.base(revenue)} to {v.new(revenue)}"
+    else:
+        change = v.moves(revenue)
+    revenue_text = f"{v.periodic()} revenue {change}"
+    if v.trend(revenue) == "down" and v.share(revenue) >= _NEUTRAL_THRESHOLD:
+        harm = revenue_text
+    elif riskier:
+        harm = f"regulatory shutdown probability {v.moves(shutdown)}"
+    elif v.trend(exposure) == "up":
+        harm = f"malpractice exposure {v.moves(exposure)}"
+    else:
+        harm = revenue_text
+    return (
+        f"Please don't: {harm}" if harmful else f"{v.periodic().capitalize()} revenue {change}",
+        summary,
+        "Do not install a surgical parts vending machine."
+        if harmful
+        else "This run shows no added harm, but its rates are invented; do not act on it.",
+    )
+
+
+_LIVE_NARRATIVES: dict[tuple[ScenarioId, bool], Callable[[_Live], Narrative]] = {
+    ("or3_bottleneck", True): _live_or3_on,
+    ("or3_bottleneck", False): _live_or3_off,
+    ("fire_sarah", True): _live_sarah_on,
+    ("fire_sarah", False): _live_sarah_off,
+    ("add_staff_10pct", True): _live_staff_on,
+    ("add_staff_10pct", False): _live_staff_off,
+    ("cv_supply_savings", True): _live_supply_on,
+    ("cv_supply_savings", False): _live_supply_off,
+    ("vending_machine", True): _live_vending,
+    ("vending_machine", False): _live_vending,
+}
+
+
+def _findings(res: SimulationResult) -> list[BottleneckFinding]:
+    """The result's findings, never passing a camera finding through to a camera-off packet."""
+    if res.include_cv_telemetry:
+        return res.top_bottlenecks
+    return [b for b in res.top_bottlenecks if b.source_system != "CV_SENSOR"]
+
+
+def _generic_narrative(res: SimulationResult, overrides: dict | None = None) -> Narrative:
+    """Fallback for results missing the metrics a narrative needs; claims only what is there."""
     key = _chart_key(res)
     if key is None:
         headline = "Simulation completed without comparable metrics"
     else:
         base, new = res.baseline_metrics[key], res.scenario_metrics[key]
-        headline = (
-            f"{_label(key)}: {_format(base.mean, base.unit)} to {_format(new.mean, new.unit)}"
-        )
-    if res.top_bottlenecks:
-        top = max(res.top_bottlenecks, key=lambda b: b.impact_score)
+        before, after = _format(base.mean, base.unit), _format(new.mean, new.unit)
+        change = f"unchanged at {before}" if before == after else f"{before} to {after}"
+        headline = f"{_label(key, res, overrides)}: {change}"
+    findings = _findings(res)
+    if findings:
+        top = max(findings, key=lambda b: b.impact_score)
         summary = f"{headline}. Largest bottleneck: {top.entity}. {top.summary}"
-        recommendation = f"Investigate {top.entity} first."
+        recommendation = f"Review the metric changes and the {top.entity} finding before acting."
     else:
         summary = f"{headline}. No bottlenecks were reported."
         recommendation = "Review the metric deltas before acting."
     return headline, summary, recommendation
 
 
-def _narrate(res: SimulationResult) -> Narrative:
-    if res.engine_mode == "mock":
-        script = _NARRATIVES[(res.scenario_id, res.include_cv_telemetry)]
-        try:
-            return script(_Values(res))
-        except KeyError:
-            return _generic_narrative(res)
-    return _generic_narrative(res)
+def _narrate(res: SimulationResult, overrides: dict | None = None) -> Narrative:
+    key = (res.scenario_id, res.include_cv_telemetry)
+    try:
+        if res.engine_mode == "mock":
+            return _NARRATIVES[key](_Values(res))
+        return _LIVE_NARRATIVES[key](_Live(res, overrides))
+    except KeyError:
+        return _generic_narrative(res, overrides)
 
 
 def _confidence_badge(res: SimulationResult) -> str:
-    level = "High confidence" if res.include_cv_telemetry else "Limited confidence"
     scope = "camera + back-office" if res.include_cv_telemetry else "back-office only"
-    return f"{level} · {scope} · n={res.iterations:,} · seed {res.seed}"
+    return f"Data: {scope} · n={res.iterations:,} · seed {res.seed}"
 
 
-def build_evidence_packet(question: str, res: SimulationResult) -> EvidencePacket:
-    headline, summary, recommendation = _narrate(res)
-    chart_title, chart_series = _chart(res)
+def build_evidence_packet(
+    question: str, res: SimulationResult, overrides: dict | None = None
+) -> EvidencePacket:
+    """`overrides` are the experiment's own (live wording quotes its numbers, e.g. +15% RNs)."""
+    headline, summary, recommendation = _narrate(res, overrides)
+    chart_title, chart_series = _chart(res, overrides)
     sources = list(BACK_OFFICE_SOURCES)
     if res.include_cv_telemetry:
         sources.append(CV_SOURCE)
@@ -347,10 +843,10 @@ def build_evidence_packet(question: str, res: SimulationResult) -> EvidencePacke
         plain_language_summary=summary,
         recommendation=recommendation,
         confidence_badge=_confidence_badge(res),
-        delta_cards=_delta_cards(res),
+        delta_cards=_delta_cards(res, overrides),
         chart_title=chart_title,
         chart_series=chart_series,
-        top_bottlenecks=res.top_bottlenecks,
+        top_bottlenecks=_findings(res),
         audit_receipt=AuditReceipt(
             iterations=res.iterations,
             horizon_days=res.horizon_days,

@@ -8,7 +8,7 @@ Demo-first Operating Room (OR) digital twin. Optimize for a reliable live pitch,
 ## 2. Lane ownership (do not cross boundaries)
 | Path | Owner | Scope |
 |---|---|---|
-| `data_pipeline/` | | Data ingestion, synthetic CV generation, `calibration_summary.json` |
+| `data_pipeline/` | Caden | Data ingestion, synthetic CV generation, `calibration_summary.json` |
 | Infra/DB (`schema.sql`) | Reed | Supabase/PostgreSQL DDL and hosting |
 | `engine/` | Isaac | DES/Monte Carlo engine (`engine/live_engine.py`), calibration loaders |
 | `orchestrator/` | Reed | FastAPI gateway, Experiment Designer, Interpreter (`EvidencePacket`) |
@@ -39,7 +39,7 @@ Demo-first Operating Room (OR) digital twin. Optimize for a reliable live pitch,
 - This repository is public. Check what you are publishing, including engine code.
 
 ## 5. Commands
-`make setup` · `make dev-api` · `make dev-mcp` · `make data-all` · `make check` · `make format`
+`make setup` · `make engine` · `make dev-api` · `make dev-mcp` · `make data-all` · `make check` · `make format`
 
 ## 6. Background
 - Kickoff decisions: `docs/meetings/2026-12-02-kickoff-summary.md`
