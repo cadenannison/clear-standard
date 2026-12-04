@@ -113,7 +113,12 @@ def _format(value: float, unit: str) -> str:
     return f"{_number(value)} {unit}"
 
 
-def _format_delta(base: float, new: float, unit: str) -> str:
+def _format_delta(base: float, new: float, unit: str, live: bool = False) -> str:
+    if live:
+        if _format(base, unit) == _format(new, unit):
+            return "no change"
+        if unit == "cases":
+            base, new = round(base), round(new)
     delta = round(new - base, 4)
     if delta == 0 or (unit == "cases" and round(delta) == 0):
         return "no change"
@@ -137,11 +142,12 @@ def _sentiment(key: str, base: float, new: float) -> str:
 
 
 def _label(key: str, res: SimulationResult) -> str:
-    if res.engine_mode == "live":
-        override = LIVE_LABELS.get((res.scenario_id, res.include_cv_telemetry, key))
-        if override:
-            return override
-    return METRIC_CATALOG[key][0] if key in METRIC_CATALOG else key.replace("_", " ").title()
+    label = METRIC_CATALOG[key][0] if key in METRIC_CATALOG else key.replace("_", " ").title()
+    if res.engine_mode != "live":
+        return label
+    label = LIVE_LABELS.get((res.scenario_id, res.include_cv_telemetry, key), label)
+    span = {90: "quarter", 540: "18 months"}.get(res.horizon_days, f"{res.horizon_days} days")
+    return re.sub(r"\((quarter|18 months)\)", f"({span})", label)
 
 
 def _delta_cards(res: SimulationResult) -> list[DeltaCard]:
@@ -150,13 +156,18 @@ def _delta_cards(res: SimulationResult) -> list[DeltaCard]:
         new = res.scenario_metrics.get(key)
         if new is None:
             continue
+        live = res.engine_mode == "live"
+        delta = _format_delta(base.mean, new.mean, base.unit, live)
+        sentiment = _sentiment(key, base.mean, new.mean)
+        if live and delta == "no change":
+            sentiment = "neutral"
         cards.append(
             DeltaCard(
                 label=_label(key, res),
                 baseline_value=_format(base.mean, base.unit),
                 scenario_value=_format(new.mean, new.unit),
-                delta_display=_format_delta(base.mean, new.mean, base.unit),
-                sentiment=_sentiment(key, base.mean, new.mean),
+                delta_display=delta,
+                sentiment=sentiment,
             )
         )
     return cards
@@ -339,6 +350,8 @@ _NARRATIVES: dict[tuple[ScenarioId, bool], Callable[[_Values], Narrative]] = {
 # A change of at least this share of the baseline is large enough to be called a driver.
 _DRIVER_SHARE = 0.25
 _PRICING_NOTE = "OR-minute pricing is assumed."
+# A net dollar gain smaller than this is not worth recommending action on.
+_MATERIAL_USD = 5_000.0
 
 
 class _Live(_Values):
@@ -373,9 +386,17 @@ class _Live(_Values):
         value = self.mean(key)
         return 0 if abs(value) < 0.5 else (1 if value > 0 else -1)
 
+    def material_gain(self, key: str) -> bool:
+        return self.mean(key) >= _MATERIAL_USD
+
+    def unsettled(self, key: str) -> bool:
+        """Whether the p10 to p90 range spans zero."""
+        band = self.res.scenario_metrics[key]
+        return band.p10 < 0 < band.p90
+
     def range_note(self, key: str) -> str:
         band = self.res.scenario_metrics[key]
-        if not band.p10 < 0 < band.p90:
+        if not self.unsettled(key):
             return ""
         return (
             f" The p10 to p90 range runs from {_usd(band.p10)} to {_usd(band.p90)}, so the "
@@ -415,8 +436,14 @@ def _live_or3_on(v: _Live) -> Narrative:
             summary,
             f"Raise the OR-3 SKU-007 Arthroscopy Tray par level{target}.",
         )
+    if trend == "down":
+        effect = "barely changes OR-3 delay"
+    elif trend == "up":
+        effect = "does not cut OR-3 delay"
+    else:
+        effect = "does not change OR-3 delay"
     return (
-        f"Raising the SKU-007 par level does not cut OR-3 delay: it {v.moves('avg_delay_min')}",
+        f"Raising the SKU-007 par level {effect}: it {v.moves('avg_delay_min')}",
         summary,
         "Do not rely on a par level change to fix OR-3 delay; look for another cause.",
     )
@@ -460,9 +487,9 @@ def _live_sarah_on(v: _Live) -> Narrative:
     saved = v.res.baseline_metrics["rn_payroll_usd"].mean - v.mean("rn_payroll_usd")
     other = v.mean(key) - saved  # backfill and room time: net impact beyond payroll
     slower = v.trend("turnover_min") == "up"
-    cause = "slower turnover" if slower else "backfill and room time"
+    cause = "slower turnover outweighs" if slower else "backfill and room time outweigh"
     if sign < 0 and saved > 0:
-        verdict = f"{cause} outweighs the payroll saved"
+        verdict = f"{cause} the payroll saved"
     elif sign < 0:
         verdict = "the change costs money"
     elif sign > 0 and slower:
@@ -539,20 +566,32 @@ def _live_staff_on(v: _Live) -> Narrative:
         f"{v.moves('sterile_alt_cases_per_day')}, and net margin impact is {v.new(tech)}. "
         f"{_PRICING_NOTE}{v.range_note(rn)}{v.range_note(tech)}"
     )
-    tech_wins = v.sign(tech) > 0 and v.mean(tech) > v.mean(rn)
-    if tech_wins and v.trend(wait) == "down":
+    tech_wins = v.material_gain(tech) and v.mean(tech) > v.mean(rn)
+    if tech_wins and v.unsettled(tech):
+        recommendation = (
+            "Do not hire yet: 1 sterile processing tech shows a net margin gain on average, but "
+            "its range spans zero. Gather more evidence first."
+        )
+    elif tech_wins and v.trend(wait) == "down":
         recommendation = "Hire 1 sterile processing tech instead of adding 10% more RNs."
     elif tech_wins:
         recommendation = (
             "The sterile tech option shows the better margin without a shorter instrument wait; "
             "verify why before hiring."
         )
-    elif v.sign(rn) > 0:
+    elif v.material_gain(rn) and v.unsettled(rn):
+        recommendation = (
+            "Do not add RNs yet: they show a net margin gain on average, but the range spans "
+            "zero. Gather more evidence first."
+        )
+    elif v.material_gain(rn):
         recommendation = (
             "Adding RNs shows the best net margin here; pilot it before committing to the hire."
         )
     else:
-        recommendation = "Add neither on this evidence: neither option shows a net margin gain."
+        recommendation = (
+            "Add neither on this evidence: neither option shows a material net margin gain."
+        )
     return f"Net margin: {rn_text}; {tech_text}", summary, recommendation
 
 
@@ -593,15 +632,27 @@ def _live_staff_off(v: _Live) -> Narrative:
 def _live_supply_on(v: _Live) -> Narrative:
     key = "net_savings_usd"
     sign = v.sign(key)
+    no_rollout = "Do not roll out auto-adjusted preference cards on this evidence."
     if sign > 0:
         headline = f"Net savings of {v.new(key)} over {v.period()} from camera-fed preference cards"
-        recommendation = "Pilot auto-adjusted preference cards, with surgeon review."
+        if not v.material_gain(key):
+            recommendation = (
+                "The net savings are too small to justify a rollout of auto-adjusted preference "
+                "cards on this evidence."
+            )
+        elif v.unsettled(key):
+            recommendation = (
+                "Do not roll out yet: test auto-adjusted preference cards on a small scale, "
+                "because the savings range spans zero."
+            )
+        else:
+            recommendation = "Pilot auto-adjusted preference cards, with surgeon review."
     elif sign < 0:
         headline = f"Net savings of {v.new(key)} over {v.period()}: preference cards add cost"
-        recommendation = "Do not roll out auto-adjusted preference cards on this evidence."
+        recommendation = no_rollout
     else:
         headline = f"No net savings over {v.period()} from camera-fed preference cards"
-        recommendation = "Do not roll out auto-adjusted preference cards on this evidence."
+        recommendation = no_rollout
     summary = (
         f"Cameras measure opened-but-unused supplies. With auto-adjusted preference cards, the "
         f"opened-but-unused rate {v.moves('opened_unused_rate_pct')} and supply waste "
@@ -613,10 +664,21 @@ def _live_supply_on(v: _Live) -> Narrative:
 
 def _live_supply_off(v: _Live) -> Narrative:
     key, cost = "net_savings_usd", "supply_waste_cost_usd"
+    if v.sign(key) == 0:
+        headline = f"Savings over {v.period()} cannot be measured: in-room waste is not observed"
+        savings = "Savings from the preference-card change cannot be measured from this data."
+    else:
+        headline = (
+            f"Back-office data reports {v.new(key)} in net savings over {v.period()}, but "
+            f"in-room waste is not observed"
+        )
+        savings = (
+            f"The reported net savings of {v.new(key)} do not come from observing in-room "
+            f"waste.{v.range_note(key)}"
+        )
     summary = (
         f"In-room waste is not observed in back-office data. The cost shown is ERP rush-order "
-        f"cost, which {v.moves(cost)} over {v.period()}, and measured net savings are "
-        f"{v.new(key)}."
+        f"cost, which {v.moves(cost)} over {v.period()}. {savings}"
     )
     if v.trend(cost) == "flat":
         summary += (
@@ -624,8 +686,7 @@ def _live_supply_off(v: _Live) -> Narrative:
             "to act on. This does not show that there is nothing to save."
         )
     return (
-        f"Back-office data measures {v.new(key)} in net savings over {v.period()}: in-room "
-        f"waste is not observed",
+        headline,
         summary,
         "Enable point-of-care camera detection to measure in-room waste before judging savings.",
     )
@@ -649,8 +710,17 @@ def _live_vending(v: _Live) -> Narrative:
         change = f"collapses from {v.base(revenue)} to {v.new(revenue)}"
     else:
         change = v.moves(revenue)
+    revenue_text = f"quarterly revenue {change}"
+    if v.trend(revenue) == "down" and v.share(revenue) >= _NEUTRAL_THRESHOLD:
+        harm = revenue_text
+    elif riskier:
+        harm = f"regulatory shutdown probability {v.moves(shutdown)}"
+    elif v.trend(exposure) == "up":
+        harm = f"malpractice exposure {v.moves(exposure)}"
+    else:
+        harm = revenue_text
     return (
-        f"Please don't: quarterly revenue {change}" if harmful else f"Quarterly revenue {change}",
+        f"Please don't: {harm}" if harmful else f"Quarterly revenue {change}",
         summary,
         "Do not install a surgical parts vending machine."
         if harmful
