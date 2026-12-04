@@ -27,7 +27,7 @@ const FEEDS = [
 const ITERATIONS = [1_000, 10_000, 100_000, 1_000_000];
 const STEP_MS = 1100; // pace of the progress steps
 const FINAL_MS = 700; // all steps ticked, counter full, before the answer shows
-const MIN_LOADING_MS = 5400; // every query shows the twin animation at least 5 s on screen (timer starts a beat before it paints)
+const MIN_LOADING_MS = 5800; // every query shows the twin animation at least 5 s on screen (timer starts a beat before it paints)
 // Optional link back to a host site (e.g. the Daentra overview when built into it).
 const HOME_URL = process.env.NEXT_PUBLIC_HOME_URL || "";
 

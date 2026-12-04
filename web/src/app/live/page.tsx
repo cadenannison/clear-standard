@@ -4,6 +4,7 @@
 // runs, shown across a hospital surgical floor. It sets the scene; the new capability,
 // the digital twin, opens from here (OR-3's alert, or "Test a change in the twin").
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Floorplan } from "@/components/Floorplan";
 import { HOSPITAL, liveState, type OrRoom } from "@/lib/live";
@@ -21,12 +22,7 @@ export default function Live() {
   const or3 = s.ors.find((o) => o.id === "OR-3")!;
   const sel = selected ? s.ors.find((o) => o.id === selected) : null;
   const openOr3 = () => router.push("/twin/?prefill=or3_bottleneck");
-  const [question, setQuestion] = useState("");
-  const askTwin = (e: React.FormEvent) => {
-    e.preventDefault();
-    const q = question.trim();
-    router.push(q ? `/twin/?ask=${encodeURIComponent(q)}` : "/twin/");
-  };
+
 
   return (
     <div className="live">
@@ -55,6 +51,14 @@ export default function Live() {
             </div>
           </div>
           <Floorplan state={s} selected={selected} onSelect={setSelected} onOpenTwin={openOr3} />
+
+          {/* The new capability, front and centre under the live view. */}
+          <div className="scenario-cta">
+            <Link className="scenario-button" href="/twin/">
+              <span className="new-badge">New</span>
+              Test a new scenario →
+            </Link>
+          </div>
         </section>
 
         <aside className="live-side">
@@ -97,15 +101,6 @@ export default function Live() {
             </ol>
           </div>
 
-          <form className="twin-cta" onSubmit={askTwin}>
-            <span className="new-badge">New</span>
-            <b>Test a change in the twin</b>
-            <span>Run any what-if on a digital copy of this floor before you change the real one.</span>
-            <div className="twin-ask">
-              <input value={question} onChange={(e) => setQuestion(e.target.value)} placeholder="e.g. What if we add 10% more nurses?" aria-label="Ask the twin" />
-              <button className="btn" type="submit">Ask →</button>
-            </div>
-          </form>
         </aside>
       </div>
     </div>
