@@ -75,7 +75,8 @@ def go_live(monkeypatch):
 
 
 def use_answer(monkeypatch, **answer) -> FakeClient:
-    fake = FakeClient({"differences": "", "reply": "", "suggestions": [], **answer})
+    defaults = {"asked_horizon_days": 0, "asked_amount": 0, "cameras": "unspecified"}
+    fake = FakeClient({"reply": "", "suggestions": [], **defaults, **answer})
     monkeypatch.setattr(designer, "_client", lambda: fake)
     return fake
 
@@ -170,10 +171,15 @@ def test_live_variant_quotes_its_own_numbers(monkeypatch):
     if not live_engine.DEFAULT_BINARY.is_file():
         pytest.skip("live engine not built; run `make engine`")
     go_live(monkeypatch)
-    use_answer(monkeypatch, experiment_id="add_rn_20pct_180d", differences="You asked 18%.")
+    use_answer(
+        monkeypatch, experiment_id="add_rn_20pct_180d", asked_horizon_days=182, asked_amount=18
+    )
     res = ask(question="what if we hired about 18% more nurses for half a year?", iterations=1_000)
     assert res.experiment.experiment_id == "add_rn_20pct_180d"
-    assert res.message == "You asked 18%."
+    assert res.message == (
+        "You asked about 18% more nurses; this ran the nearest prepared experiment, "
+        "20% more nurses."
+    )
     text = res.packet.headline + res.packet.plain_language_summary
     assert "20% more RNs" in text and "10%" not in text
     assert res.packet.audit_receipt.horizon_days == 180
@@ -218,3 +224,65 @@ def test_route_ignores_ids_outside_the_catalog(monkeypatch):
 def test_route_treats_a_refusal_as_unavailable(monkeypatch):
     monkeypatch.setattr(designer, "_client", lambda: FakeClient(stop_reason="refusal"))
     assert designer.route("q", presets_for_mode("mock")).router == "unavailable"
+
+
+# --- How close a preset must be to run (code, not the model, decides) ------------------------
+
+
+def preset(experiment_id: str):
+    return next(p for p in all_presets() if p.experiment_id == experiment_id)
+
+
+def fit(experiment_id: str, cameras_on: bool = True, **asked):
+    return designer.assess(
+        preset(experiment_id), designer.Route("claude", experiment_id, **asked), cameras_on
+    )
+
+
+def test_exact_match_runs_without_a_note():
+    assert fit("add_rn_20pct_180d", asked_horizon_days=180, asked_amount=20) == designer.Fit(True)
+    assert fit("fire_sarah") == designer.Fit(True)  # nothing named: nothing to compare
+
+
+def test_small_size_gap_runs_with_a_note():
+    result = fit("add_staff_10pct", asked_amount=12)
+    assert result.run and "12% more nurses" in result.note and "10% more nurses" in result.note
+
+
+def test_period_gap_is_offered_not_run():
+    result = fit("fire_sarah", asked_horizon_days=120)
+    assert not result.run
+    assert "4 months" in result.note and "3 months" in result.note
+
+
+def test_large_size_gap_and_other_par_level_are_offered_not_run():
+    assert not fit("add_rn_15pct_90d", asked_amount=10.5).run
+    assert not fit("cv_waste_3pct_365d", asked_amount=4.5).run
+    assert not fit("or3_par6_90d", asked_amount=7).run
+    assert fit("cv_waste_3pct_365d", asked_amount=3.5).run
+
+
+def test_camera_mismatch_is_called_out():
+    note = fit("fire_sarah", cameras_on=True, cameras="off").note
+    assert "cameras off" in note and "switch is ON" in note
+    assert fit("fire_sarah", cameras_on=False, cameras="off").note == ""
+
+
+def test_offered_preset_comes_first_and_nothing_runs(monkeypatch):
+    use_answer(
+        monkeypatch,
+        experiment_id="fire_sarah",
+        asked_horizon_days=120,
+        suggestions=["vending_machine"],
+    )
+    res = ask(question="impact of losing Sarah over 4 months?")
+    assert not res.matched and res.packet is None and res.router == "claude"
+    assert [s.experiment_id for s in res.suggestions] == ["fire_sarah", "vending_machine"]
+    assert "has not been run" in res.message
+
+
+def test_ran_answer_carries_the_camera_note(monkeypatch):
+    use_answer(monkeypatch, experiment_id="fire_sarah", cameras="off")
+    res = ask(question="without cameras, what if Sarah leaves?", include_cv_telemetry=True)
+    assert res.matched and res.packet.audit_receipt.include_cv_telemetry is True
+    assert "cameras off" in res.message

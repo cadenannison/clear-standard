@@ -173,8 +173,15 @@ def ask(request: AskRequest) -> AskResponse:
         route = designer.route(question, presets)
         router, message, suggestion_ids = route.router, route.message, route.suggestions
         preset = find_preset(route.experiment_id, mode) if route.experiment_id else None
+        if preset is not None:
+            fit = designer.assess(preset, route, request.include_cv_telemetry)
+            message = fit.note
+            if not fit.run:
+                # Too far from the question to stand in for it: offer it first, run nothing.
+                suggestion_ids = [preset.experiment_id, *suggestion_ids]
+                preset = None
 
-    suggestions = [p for i in suggestion_ids if (p := find_preset(i, mode))]
+    suggestions = [p for i in dict.fromkeys(suggestion_ids) if (p := find_preset(i, mode))]
     if preset is None:
         if not suggestions:
             suggestions = [p for p in presets if not p.live_only]

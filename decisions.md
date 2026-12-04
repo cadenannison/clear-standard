@@ -6,14 +6,15 @@ The [kickoff summary](docs/meetings/2026-12-02-kickoff-summary.md) records the o
 
 - Free-text questions go to `POST /api/ask`. Claude (`claude-opus-5-5`, low effort, server-side refusal fallback) picks one of about 55 hard-coded presets through a JSON schema whose experiment ids are an enum, or answers "no match" with up to three suggestions. It never invents an experiment or a number; the kickoff's "hard-coded questions" decision stands, with more of them.
 - The presets are the five base scenarios plus 50 variants built only from overrides the live engine reads: nurse uplift (5 to 30%), OR-3 tray par level (3 to 6), camera waste target (2 to 10%) and horizon (1 to 18 months). Mock fixtures ignore those overrides, so mock mode offers only the five base presets.
-- When the question names a size or span the catalog lacks, the router picks the closest preset and the answer says what differs. A wrong experiment is treated as worse than no answer.
-- Without `ANTHROPIC_API_KEY` the router reports itself unavailable and the web UI falls back to its local keyword router; nothing else needs the key. `make ask-eval` checks routing against 28 labelled questions with the real API.
+- The 2026-12-03 rule still holds: no answer is better than a wrong one. Claude reports the period and size the question names, and code (`designer.assess`), not the model, decides how close a preset must be to run. A period that differs by more than 10% is never run, because totals scale with the period. A size runs only within half a catalog step (2.5 points of nurse uplift, 1 point of waste target), and a par level must match exactly. Anything further is offered as the first suggestion and runs only on a click. When a small size gap does run, the answer says so above the packet.
+- Questions that mention cameras do not change the camera switch, so the cameras on/off comparison stays the same question. When the question and the switch disagree, the answer says which setting ran.
+- Without `ANTHROPIC_API_KEY` the router reports itself unavailable and the web UI falls back to its local keyword router; nothing else needs the key. `make ask-eval` checks the final run-or-offer outcome for 30 labelled questions with the real API; it has not been run yet (no key).
 - Python dependencies are pinned in `requirements.lock` (`make setup` installs it, `make lock` regenerates it). `opentelemetry-api` stays below 1.46 because FastAPI 0.165.1 telemetry fails on it.
 
 ## 2026-12-03: live demo first pass
 
 - Live narratives take every number and direction from the `SimulationResult`. A net gain under $5,000, or one whose p10 to p90 range spans zero, gets no recommendation to act.
-- The free-text router prefers no answer to a wrong one: a question must use only words its experiment accounts for.
+- The free-text router prefers no answer to a wrong one: a question must use only words its experiment accounts for. (This is the web UI's keyword router, still the fallback; the 2026-12-04 Claude router applies the same principle through `designer.assess`.)
 - Offline fixtures are recorded from the live engine (10,000 runs, seed 42) and labelled as recordings.
 - Caden owns `data_pipeline/`.
 

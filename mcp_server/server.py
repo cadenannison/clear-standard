@@ -80,10 +80,11 @@ def ask_clinic_twin(
     """Ask the clinic digital twin a question in plain language.
 
     The orchestrator maps the question to one preset experiment (it never invents one), runs
-    it, and returns {matched, message, experiment, suggestions, packet}. When matched is false,
-    relay `message` and offer the suggested experiments. `message` also notes where the preset
-    differs from the question (for example a nearby staffing percentage). Pass experiment_id to
-    run a preset directly.
+    it, and returns {matched, message, experiment, suggestions, packet}. Always relay `message`
+    to the user word for word: it says where the run differs from the question (a nearby size,
+    or a camera setting other than the one the question mentions). When matched is false,
+    nothing ran: the first suggestion is the closest preset when the question named a period or
+    size the catalog lacks; offer it and run it with experiment_id only if the user agrees.
     """
     payload = {
         "question": question,
