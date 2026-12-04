@@ -1,6 +1,6 @@
 // The UI's only door to the backend: the orchestrator (POST /api/simulate).
 // It never imports the engine. If the API is unreachable, or fixtures are forced,
-// it serves Evidence Packets recorded from the mock API so the demo never blanks.
+// it serves recorded Evidence Packets so the demo never blanks.
 import type { EvidencePacket, ScenarioId, SimulateRequest } from "@/contracts/types";
 import scenariosFixture from "@/fixtures/scenarios.json";
 
