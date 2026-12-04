@@ -9,6 +9,7 @@ import type { EvidencePacket, ScenarioId } from "@/contracts/types";
 import { API_BASE, getHealth, getScenarios, simulate, type Health, type Scenario, type Source } from "@/lib/api";
 import { routeQuestion, SCENARIO_LABEL } from "@/lib/router";
 import { Evidence } from "@/components/Evidence";
+import { TwinLoader } from "@/components/TwinLoader";
 
 const STEPS = ["Querying 5 clinic feeds", "Calibrating twin", "Simulating {n} shifts", "Verifying evidence receipt"];
 const FEEDS = [
@@ -65,8 +66,9 @@ export default function Home() {
       update(rid, { step: s });
     }
     const out = await call;
+    update(rid, { step: STEPS.length }); // all steps ticked, counter lands on the total
     await sleep(STEP_MS);
-    update(rid, { step: STEPS.length, packet: out.packet, source: out.source, error: out.error });
+    update(rid, { packet: out.packet, source: out.source, error: out.error });
     setBusy(false);
   }
 
@@ -164,15 +166,7 @@ export default function Home() {
                 <div className="msg note" key={t.id}>{t.text}</div>
               ) : (
                 <div className="msg twin" key={t.id}>
-                  {!t.packet && (
-                    <ol className="ticker" aria-live="polite">
-                      {STEPS.map((s, i) => (
-                        <li key={s} className={i < t.step ? "done" : i === t.step ? "active" : ""}>
-                          <i /> {s.replace("{n}", t.iterations.toLocaleString())}
-                        </li>
-                      ))}
-                    </ol>
-                  )}
+                  {!t.packet && <TwinLoader steps={STEPS} step={t.step} iterations={t.iterations} />}
                   {t.packet && <Evidence packet={t.packet} source={t.source ?? "api"} />}
                 </div>
               ),
