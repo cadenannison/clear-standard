@@ -32,7 +32,7 @@ and `npm run build` re-copy it; `npm run check` fails if the copy drifts. Do not
 
 | Input | Contract field | UI |
 | --- | --- | --- |
-| Question | `scenario_id` | Free text routed by `src/lib/router.ts` to one of the 5 hard-coded scenarios (unsupported questions get no match), or the suggestion chips (kickoff: "hard-code 5-10 example questions") |
+| Question | `AskRequest.question` | Free text goes to `POST /api/ask`: the orchestrator's Claude router picks one of ~55 hard-coded presets (5 in mock mode) or answers "no match" with suggestion chips. If the API is offline or has no `ANTHROPIC_API_KEY`, `src/lib/router.ts` routes locally to the 5 base scenarios as before. The bottom chips still run the 5 base scenarios |
 | OR Camera Sensors ON/OFF | `include_cv_telemetry` | Sidebar toggle; "Re-run with cameras OFF/ON" compares the same question |
 | Simulation runs (each replays the whole period) | `iterations` (100..1,000,000) | 1K / 10K / 100K / 1M; the live engine runs at most 100K |
 
@@ -40,8 +40,10 @@ Output: one `EvidencePacket` per question, rendered by `src/components/Evidence.
 (delta cards, p10/p50/p90 chart, bottlenecks by source system, audit receipt), after the
 4-step ticker `Querying 5 clinic feeds` -> `Calibrating twin` -> `Running N simulations` -> `Verifying evidence receipt`.
 
-When the orchestrator accepts free text (an LLM experiment designer), replace
-`routeQuestion` with that call; nothing else in the UI needs to change.
+Free text first shows `Matching your question to an experiment` until `/api/ask` returns
+(it returns with the simulation already run), then plays the other steps. `AskResponse.message`
+(how the preset differs from what was asked) appears above the packet, and
+`AskResponse.suggestions` appear as chips below it or under a "no match" note.
 
 ## Checks and build
 
