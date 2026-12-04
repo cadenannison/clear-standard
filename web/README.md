@@ -13,7 +13,7 @@ cd web && npm install && npm run dev   # http://localhost:3000
 Point at another orchestrator with `web/.env.local` (see `.env.example`):
 
 ```bash
-NEXT_PUBLIC_API_BASE=https://walden.smelt-census.ts.net:8443   # Reed's endpoint; needs Tailscale on your laptop
+NEXT_PUBLIC_API_BASE=https://<team-host>:8443   # shared endpoint, ask Reed; needs Tailscale on your laptop
 NEXT_PUBLIC_USE_FIXTURES=1   # optional: never call the API, use recorded packets
 ```
 
