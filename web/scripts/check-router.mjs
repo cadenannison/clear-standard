@@ -20,6 +20,11 @@ const supported = [
   ['Why is OR-3 running late?', 'or3_bottleneck'],
   ['How can we fix the afternoon delays in orthopedics?', 'or3_bottleneck'],
   ['Should we hire more nurses?', 'add_staff_10pct'],
+  ['Would adding 10% more nurses help?', 'add_staff_10pct'],
+  ['Is it worth hiring 10 percent more RNs?', 'add_staff_10pct'],
+  ['What happens if Sarah gets fired?', 'fire_sarah'],
+  ['If we let Sarah go, what breaks?', 'fire_sarah'],
+  ['Sarah is leaving next month. Impact?', 'fire_sarah'],
   ['Can cameras cut our supply waste?', 'cv_supply_savings'],
   ['What if we sell surgical parts to patients in the lobby?', 'vending_machine'],
 ];
