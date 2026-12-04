@@ -33,5 +33,6 @@ orchestrator at `ORCHESTRATOR_URL`.
    the setting requested for that run.
 4. Free text: ask Claude to use `ask_clinic_twin` with a question such as "what if we
    hire 20% more nurses for six months?". The orchestrator maps it to one preset
-   experiment (`list_clinic_experiments` lists them) and returns the packet, or
+   experiment (`list_clinic_experiments` lists them: 131 in live mode, 5 in mock) and
+   returns the packet, or
    `matched: false` with suggestions. Routing needs `ANTHROPIC_API_KEY` on the API host.

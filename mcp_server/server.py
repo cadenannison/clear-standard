@@ -64,8 +64,11 @@ def run_clinic_simulation(
 def list_clinic_experiments() -> list[dict]:
     """List every preset experiment the clinic twin can run in its current mode.
 
-    Live mode has about 55 presets: the five base scenarios at other sizes and time spans
-    (nurse uplift, OR-3 tray par level, supply waste target, horizon). Mock mode has the five.
+    Live mode has 131 presets: the five base scenarios at other sizes and time spans (nurse
+    uplift, cuts and headcount, Sarah Chen variants, OR-3 tray par level, supply waste target,
+    horizon), plus `operations` experiments that change one thing about how the clinic runs
+    (cancellations, daily case volume, turnover, start lateness, closing a room, staff call-outs,
+    sterile processing techs). Mock mode has the five.
     """
     return _request("GET", "/api/experiments")
 

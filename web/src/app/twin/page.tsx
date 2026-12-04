@@ -2,7 +2,7 @@
 
 // Chat UI for the clinic twin. Inputs come straight from the frozen contract and
 // the 2026-12-02 kickoff: a question (routed by the orchestrator's Claude router to one
-// of ~55 hard-coded preset experiments, or locally to one of the 5 base scenarios),
+// of 131 hard-coded preset experiments, or locally to one of the 5 base scenarios),
 // the OR Camera Sensors toggle (include_cv_telemetry) and the number of simulated
 // runs (iterations, 100..1,000,000). Output: one EvidencePacket per question.
 import { Suspense, useEffect, useRef, useState } from "react";

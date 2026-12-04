@@ -10,6 +10,8 @@ ScenarioId = Literal[
     "add_staff_10pct",
     "cv_supply_savings",
     "vending_machine",
+    # Live only: one operations lever per experiment (see engine/translators.py).
+    "operations",
 ]
 
 
