@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "Daentra Digital Twin · Ask the twin",
+  title: "Daentra Live · Digital Twin demo",
   description: "Run experiments on a digital twin of the clinic before the real one.",
 };
 
