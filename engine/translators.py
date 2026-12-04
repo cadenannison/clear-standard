@@ -361,8 +361,8 @@ def _or3_bottleneck(read: _Reader, spec: ExperimentSpec, base: dict, cv: bool, d
                     "SKU-007 end-of-day stockouts",
                     stockout / 100,
                     f"The ERP shows SKU-007 short on {stockout:.0f}% of those cases, but nothing "
-                    f"links a stockout to a late start, so raising the par level to {par} moves "
-                    f"the modelled delay only to {fixed:.1f} min.",
+                    f"links a stockout to a late start, so the effect of raising the par level "
+                    f"to {par} on delay is not modelled.",
                 ),
             ]
         run = m["baseline.supply_run_min"]
