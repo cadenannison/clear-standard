@@ -11,7 +11,7 @@ const BASE = process.env.NEXT_PUBLIC_BASE_PATH || "";
 /** Counter target while waiting: approaches the total, never reaches it until done. */
 export function countAt(total: number, elapsedMs: number): number {
   // Bigger runs take longer, so ease toward the total more slowly.
-  const tau = 900 + 700 * Math.max(0, Math.log10(total / 1000));
+  const tau = 600 + 300 * Math.max(0, Math.log10(total / 1000));
   return Math.floor(total * 0.97 * (1 - Math.exp(-elapsedMs / tau)));
 }
 

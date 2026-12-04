@@ -21,11 +21,11 @@ export interface LiveState {
   clock: string;
   cameras: number;
   ors: OrRoom[];
-  pacu: boolean[]; // 6 bays, occupied?
-  preop: boolean[]; // 8 bays
+  pacu: boolean[]; // 8 bays, occupied?
+  preop: boolean[]; // 10 bays
   induction: [boolean, boolean];
   kpis: { label: string; value: string; note?: string; warn?: boolean }[];
-  feed: { at: string; room: string; text: string; warn?: boolean }[];
+  feed: { id: number; at: string; room: string; text: string; warn?: boolean }[];
 }
 
 const pad = (n: number) => String(Math.floor(n)).padStart(2, "0");
@@ -64,13 +64,14 @@ export function liveState(s: number): LiveState {
     { id: "OR-3", status: "in_case", service: "Orthopedics", procedure: "Knee arthroscopy", phase: "Procedure", staff: 4, elapsed: hms(1 * 3600 + 51 * 60 + t), behindMin: behind3, insight: "Staff left room 2× mid-case today (13 min)" },
     { id: "OR-4", status: "in_case", service: "ENT", procedure: "Tonsillectomy", phase: t % 90 < 45 ? "Anesthesia" : "Incision", staff: 5, elapsed: hms(18 * 60 + t), behindMin: 0, insight: "On schedule" },
   ];
-  const pacuOcc = [true, true, true, Math.floor(t / 20) % 2 === 0, true, false];
-  const preopOcc = [true, true, true, true, true, Math.floor(t / 25) % 2 === 1, false, false];
+  const pacuOcc = [true, true, true, Math.floor(t / 20) % 2 === 0, true, true, false, false];
+  const preopOcc = [true, true, true, true, true, true, Math.floor(t / 25) % 2 === 1, true, false, false];
   const shown = Math.min(SCRIPT.length, 4 + Math.floor(t / FEED_EVERY));
   const feed = [];
   for (let i = shown - 1; i >= Math.max(0, shown - 6); i--) {
-    const at = clockAt(Math.max(0, t - (shown - 1 - i) * FEED_EVERY - 3));
-    feed.push({ at: at.slice(0, 5), ...SCRIPT[i % SCRIPT.length] });
+    // Each event keeps the time it happened: the backlog a minute or so apart, new ones as they arrive.
+    const at = clockAt(i < 4 ? (i - 4) * 95 : (i - 4) * FEED_EVERY);
+    feed.push({ id: i, at: at.slice(0, 5), ...SCRIPT[i % SCRIPT.length] });
   }
   return {
     clock: clockAt(t),
@@ -83,8 +84,8 @@ export function liveState(s: number): LiveState {
       { label: "OR utilization today", value: "78%" },
       { label: "On-time starts", value: "54%", note: "target 80%", warn: true },
       { label: "Avg turnover", value: "31 min", note: "target 25", warn: true },
-      { label: "PACU beds", value: `${pacuOcc.filter(Boolean).length} / 6` },
-      { label: "Pre-op beds", value: `${preopOcc.filter(Boolean).length} / 8` },
+      { label: "PACU beds", value: `${pacuOcc.filter(Boolean).length} / 8` },
+      { label: "Pre-op beds", value: `${preopOcc.filter(Boolean).length} / 10` },
     ],
     feed,
   };

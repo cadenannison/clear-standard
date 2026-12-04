@@ -22,7 +22,9 @@ const FEEDS = [
   { id: "supply", name: "Supply chain" },
 ];
 const ITERATIONS = [1_000, 10_000, 100_000, 1_000_000];
-const STEP_MS = 650;
+const STEP_MS = 1100; // pace of the progress steps
+const FINAL_MS = 700; // all steps ticked, counter full, before the answer shows
+const MIN_LOADING_MS = 5400; // every query shows the twin animation at least 5 s on screen (timer starts a beat before it paints)
 // Optional link back to a host site (e.g. the Daentra overview when built into it).
 const HOME_URL = process.env.NEXT_PUBLIC_HOME_URL || "";
 
@@ -44,7 +46,8 @@ export default function TwinPage() {
 
 function Twin() {
   const params = useSearchParams();
-  const autoRan = useRef(false);
+  const handled = useRef(false);
+  const inputRef = useRef<HTMLInputElement>(null);
   const [health, setHealth] = useState<Health | null>(null);
   const [scenarios, setScenarios] = useState<Scenario[]>([]);
   const [cv, setCv] = useState(true);
@@ -62,14 +65,23 @@ function Twin() {
   useEffect(() => {
     endRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
   }, [turns]);
-  // Arriving from Daentra Live with ?q=<scenario_id>: run that question straight away.
+  // Arriving from Daentra Live:
+  //   ?prefill=<scenario_id>  put that question in the box (the operator edits or presses Run)
+  //   ?ask=<text>             the operator already typed a question on Live: run it
   useEffect(() => {
-    const q = params.get("q");
-    if (!q || autoRan.current || !scenarios.length) return;
-    const sc = scenarios.find((x) => x.scenario_id === q);
-    if (!sc) return;
-    autoRan.current = true;
-    run(sc.scenario_id, sc.question);
+    if (handled.current) return;
+    const ask = params.get("ask");
+    if (ask) {
+      handled.current = true;
+      submit(ask);
+      return;
+    }
+    const pre = params.get("prefill");
+    if (!pre || !scenarios.length) return;
+    handled.current = true;
+    const sc = scenarios.find((x) => x.scenario_id === pre);
+    if (sc) setText(sc.question);
+    inputRef.current?.focus();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [params, scenarios]);
 
@@ -82,22 +94,25 @@ function Twin() {
     const uid = nextId.current++;
     const rid = nextId.current++;
     setTurns((ts) => [...ts, { kind: "user", id: uid, text: question }, { kind: "run", id: rid, scenario, cv: cvOn, iterations, step: 0 }]);
+    const t0 = performance.now();
     const call = simulate({ scenario_id: scenario, include_cv_telemetry: cvOn, iterations });
-    // The ticker is the "running simulation..." moment; the last step waits for the API.
+    // The "running simulation" moment: steps tick, then the last one waits for the API,
+    // and the whole thing lasts at least MIN_LOADING_MS so the twin animation always plays.
     for (let s = 1; s < STEPS.length; s++) {
       await sleep(STEP_MS);
       update(rid, { step: s });
     }
     const out = await call;
+    const left = MIN_LOADING_MS - FINAL_MS - (performance.now() - t0);
+    if (left > 0) await sleep(left);
     update(rid, { step: STEPS.length }); // all steps ticked, counter lands on the total
-    await sleep(STEP_MS);
+    await sleep(FINAL_MS);
     update(rid, { packet: out.packet, source: out.source, error: out.error });
     setBusy(false);
   }
 
-  function ask(e: React.FormEvent) {
-    e.preventDefault();
-    const q = text.trim();
+  function submit(raw: string) {
+    const q = raw.trim();
     if (!q) return;
     const id = routeQuestion(q);
     setText("");
@@ -111,6 +126,11 @@ function Twin() {
       return;
     }
     run(id, q);
+  }
+
+  function ask(e: React.FormEvent) {
+    e.preventDefault();
+    submit(text);
   }
 
   const lastRun = [...turns].reverse().find((t): t is Extract<Turn, { kind: "run" }> => t.kind === "run" && !!t.packet);
@@ -208,7 +228,7 @@ function Twin() {
               ))}
             </div>
             <form onSubmit={ask}>
-              <input value={text} onChange={(e) => setText(e.target.value)} placeholder="Ask about delays, staffing, supplies…" aria-label="Ask the twin" disabled={busy} />
+              <input ref={inputRef} value={text} onChange={(e) => setText(e.target.value)} placeholder="Ask about delays, staffing, supplies…" aria-label="Ask the twin" disabled={busy} />
               <button className="btn" type="submit" disabled={busy || !text.trim()}>Run experiment</button>
             </form>
           </div>

@@ -4,7 +4,6 @@
 // runs, shown across a hospital surgical floor. It sets the scene; the new capability,
 // the digital twin, opens from here (OR-3's alert, or "Test a change in the twin").
 import { useEffect, useState } from "react";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Floorplan } from "@/components/Floorplan";
 import { HOSPITAL, liveState, type OrRoom } from "@/lib/live";
@@ -21,7 +20,13 @@ export default function Live() {
   const s = liveState(t);
   const or3 = s.ors.find((o) => o.id === "OR-3")!;
   const sel = selected ? s.ors.find((o) => o.id === selected) : null;
-  const openOr3 = () => router.push("/twin/?q=or3_bottleneck");
+  const openOr3 = () => router.push("/twin/?prefill=or3_bottleneck");
+  const [question, setQuestion] = useState("");
+  const askTwin = (e: React.FormEvent) => {
+    e.preventDefault();
+    const q = question.trim();
+    router.push(q ? `/twin/?ask=${encodeURIComponent(q)}` : "/twin/");
+  };
 
   return (
     <div className="live">
@@ -82,8 +87,8 @@ export default function Live() {
           <div className="feed">
             <span className="kicker">Live from the cameras</span>
             <ol>
-              {s.feed.map((e, i) => (
-                <li key={`${e.at}-${e.room}-${i}`} className={e.warn ? "warn" : ""}>
+              {s.feed.map((e) => (
+                <li key={e.id} className={e.warn ? "warn" : ""}>
                   <span className="feed-at">{e.at}</span>
                   <span className="feed-room">{e.room}</span>
                   <span>{e.text}</span>
@@ -92,11 +97,15 @@ export default function Live() {
             </ol>
           </div>
 
-          <Link className="twin-cta" href="/twin/">
+          <form className="twin-cta" onSubmit={askTwin}>
             <span className="new-badge">New</span>
             <b>Test a change in the twin</b>
-            <span>Run any what-if on a digital copy of this floor before you change the real one →</span>
-          </Link>
+            <span>Run any what-if on a digital copy of this floor before you change the real one.</span>
+            <div className="twin-ask">
+              <input value={question} onChange={(e) => setQuestion(e.target.value)} placeholder="e.g. What if we add 10% more nurses?" aria-label="Ask the twin" />
+              <button className="btn" type="submit">Ask →</button>
+            </div>
+          </form>
         </aside>
       </div>
     </div>
