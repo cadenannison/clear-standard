@@ -60,5 +60,39 @@ def run_clinic_simulation(
     return _request("POST", "/api/simulate", json=payload)
 
 
+@mcp.tool()
+def list_clinic_experiments() -> list[dict]:
+    """List every preset experiment the clinic twin can run in its current mode.
+
+    Live mode has about 55 presets: the five base scenarios at other sizes and time spans
+    (nurse uplift, OR-3 tray par level, supply waste target, horizon). Mock mode has the five.
+    """
+    return _request("GET", "/api/experiments")
+
+
+@mcp.tool()
+def ask_clinic_twin(
+    question: str,
+    include_cv_telemetry: bool = True,
+    iterations: int = 10_000,
+    experiment_id: str | None = None,
+) -> dict:
+    """Ask the clinic digital twin a question in plain language.
+
+    The orchestrator maps the question to one preset experiment (it never invents one), runs
+    it, and returns {matched, message, experiment, suggestions, packet}. When matched is false,
+    relay `message` and offer the suggested experiments. `message` also notes where the preset
+    differs from the question (for example a nearby staffing percentage). Pass experiment_id to
+    run a preset directly.
+    """
+    payload = {
+        "question": question,
+        "include_cv_telemetry": include_cv_telemetry,
+        "iterations": iterations,
+        "experiment_id": experiment_id,
+    }
+    return _request("POST", "/api/ask", json=payload)
+
+
 if __name__ == "__main__":
     mcp.run()

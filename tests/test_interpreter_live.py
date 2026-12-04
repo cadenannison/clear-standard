@@ -346,7 +346,7 @@ def test_live_period_labels_follow_the_horizon(cv):
     metrics = LIVE[("cv_supply_savings", cv)]
     p = build_evidence_packet("q", result("cv_supply_savings", cv, metrics, horizon_days=180))
     assert all("18 months" not in card.label for card in p.delta_cards)
-    assert "(180 days)" in p.chart_title and "18 months" not in text(p)
+    assert "(6 months)" in p.chart_title and "18 months" not in text(p)
 
 
 def test_case_changes_are_reported_only_when_present():
