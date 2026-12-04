@@ -236,3 +236,5 @@ data_pipeline/data/raw/*
 .DS_Store
 # Generated, Kaggle-derived tables are never published; rebuild with `make data-all`
 data_pipeline/data/processed/*.csv
+# Rust build output for the live engine; rebuild with `make engine`
+engine/sim/target/
