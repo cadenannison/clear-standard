@@ -18,6 +18,9 @@ const eslintConfig = [
       "out/**",
       "build/**",
       "next-env.d.ts",
+      // Standalone projects with their own tooling (see their READMEs).
+      "marketing-site/**",
+      "twin-animation/**",
     ],
   },
 ];
