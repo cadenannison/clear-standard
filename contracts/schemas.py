@@ -114,3 +114,37 @@ class EvidencePacket(BaseModel):
     chart_series: list[ChartPoint]
     top_bottlenecks: list[BottleneckFinding]
     audit_receipt: AuditReceipt
+
+
+# --- Free-text chat (additive, 2026-12-04) ---------------------------------------------------
+
+
+class ExperimentPreset(BaseModel):
+    """One hard-coded experiment the chat can run: a base scenario plus fixed overrides."""
+
+    experiment_id: str
+    scenario_id: ScenarioId
+    title: str
+    question: str
+    horizon_days: int = Field(ge=7, le=540)
+    overrides: dict[str, Any] = Field(default_factory=dict)
+    live_only: bool = False
+
+
+class AskRequest(BaseModel):
+    question: str = Field(default="", max_length=2000)
+    include_cv_telemetry: bool = True
+    iterations: int = Field(default=10_000, ge=100, le=1_000_000)
+    # Run this preset directly and skip the router (suggestion chips).
+    experiment_id: str | None = None
+
+
+class AskResponse(BaseModel):
+    matched: bool
+    # "claude": routed by the LLM; "preset": experiment_id given; "unavailable": no LLM to route
+    router: Literal["claude", "preset", "unavailable"]
+    # How the preset differs from what was asked, or why nothing matched.
+    message: str = ""
+    experiment: ExperimentPreset | None = None
+    suggestions: list[ExperimentPreset] = Field(default_factory=list)
+    packet: EvidencePacket | None = None

@@ -57,3 +57,31 @@ export interface EvidencePacket {
   top_bottlenecks: BottleneckFinding[];
   audit_receipt: AuditReceipt;
 }
+
+// --- Free-text chat (additive, 2026-12-04) ---
+
+export interface ExperimentPreset {
+  experiment_id: string;
+  scenario_id: ScenarioId;
+  title: string;
+  question: string;
+  horizon_days: number; // 7..540
+  overrides: Record<string, unknown>;
+  live_only: boolean; // true: needs SIM_MODE=live
+}
+
+export interface AskRequest {
+  question?: string; // free text, max 2000 chars
+  include_cv_telemetry?: boolean; // default true
+  iterations?: number; // default 10000, range 100..1000000
+  experiment_id?: string | null; // run this preset directly, skipping the router
+}
+
+export interface AskResponse {
+  matched: boolean;
+  router: "claude" | "preset" | "unavailable";
+  message: string; // how the preset differs from the question, or why nothing matched
+  experiment: ExperimentPreset | null;
+  suggestions: ExperimentPreset[];
+  packet: EvidencePacket | null;
+}
