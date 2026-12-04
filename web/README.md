@@ -18,8 +18,10 @@ NEXT_PUBLIC_USE_FIXTURES=1   # optional: never call the API, use recorded packet
 ```
 
 If the API is unreachable, the UI falls back to recorded Evidence Packets in
-`src/fixtures/` (all 5 scenarios, cameras on and off) and labels them
-"Recorded result (offline)", so a demo never shows a blank screen.
+`src/fixtures/` (all 5 scenarios, cameras on and off), so a demo never shows a blank
+screen. Each such result is labelled as a recording, with the engine that produced it
+(mock or live) and the reason for the fallback. The simulate call waits up to 60 s;
+health and scenario lookups give up after 5 s.
 
 ## Contract
 
@@ -30,13 +32,13 @@ and `npm run build` re-copy it; `npm run check` fails if the copy drifts. Do not
 
 | Input | Contract field | UI |
 | --- | --- | --- |
-| Question | `scenario_id` | Free text routed by `src/lib/router.ts` to one of the 5 hard-coded scenarios, or the suggestion chips (kickoff: "hard-code 5-10 example questions") |
+| Question | `scenario_id` | Free text routed by `src/lib/router.ts` to one of the 5 hard-coded scenarios (unsupported questions get no match), or the suggestion chips (kickoff: "hard-code 5-10 example questions") |
 | OR Camera Sensors ON/OFF | `include_cv_telemetry` | Sidebar toggle; "Re-run with cameras OFF/ON" compares the same question |
-| Simulated shifts | `iterations` (100..1,000,000) | 1K / 10K / 100K / 1M |
+| Simulation runs (each replays the whole period) | `iterations` (100..1,000,000) | 1K / 10K / 100K / 1M; the live engine runs at most 100K |
 
 Output: one `EvidencePacket` per question, rendered by `src/components/Evidence.tsx`
 (delta cards, p10/p50/p90 chart, bottlenecks by source system, audit receipt), after the
-4-step ticker `Querying 5 clinic feeds` -> `Calibrating twin` -> `Simulating N shifts` -> `Verifying evidence receipt`.
+4-step ticker `Querying 5 clinic feeds` -> `Calibrating twin` -> `Running N simulations` -> `Verifying evidence receipt`.
 
 When the orchestrator accepts free text (an LLM experiment designer), replace
 `routeQuestion` with that call; nothing else in the UI needs to change.
@@ -44,7 +46,7 @@ When the orchestrator accepts free text (an LLM experiment designer), replace
 ## Checks and build
 
 ```bash
-npm run check   # contract drift + TypeScript + ESLint
+npm run check   # contract drift + router cases + TypeScript + ESLint
 npm run build   # static export to web/out/ (NEXT_PUBLIC_BASE_PATH for a sub-path host)
 ```
 

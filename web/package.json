@@ -12,7 +12,8 @@
     "start": "next start",
     "lint": "eslint",
     "typecheck": "tsc --noEmit",
-    "check": "node scripts/sync-contracts.mjs --check && tsc --noEmit && eslint"
+    "check-router": "node scripts/check-router.mjs",
+    "check": "node scripts/sync-contracts.mjs --check && node scripts/check-router.mjs && tsc --noEmit && eslint"
   },
   "dependencies": {
     "react": "19.1.0",
