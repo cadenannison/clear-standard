@@ -92,6 +92,30 @@ struct EvidencePacket: Decodable, Hashable {
     }
 }
 
+/// One hard-coded experiment the chat can run (contracts `ExperimentPreset`). Claude picks
+/// from these; it never invents one. `overrides` is not read here, so it is not decoded.
+struct ExperimentPreset: Decodable, Identifiable, Hashable {
+    let experimentId: String
+    let scenarioId: String
+    let title: String
+    let question: String
+    let horizonDays: Int
+    let liveOnly: Bool
+    var id: String { experimentId }
+}
+
+/// What `POST /api/ask` returns (contracts `AskResponse`).
+struct AskResponse: Decodable {
+    let matched: Bool
+    /// "claude" (routed by the LLM), "preset" (experiment id given) or "unavailable" (no LLM key).
+    let router: String
+    /// How the experiment differs from what was asked, or why nothing matched.
+    let message: String
+    let experiment: ExperimentPreset?
+    let suggestions: [ExperimentPreset]
+    let packet: EvidencePacket?
+}
+
 /// The orchestrator calls the app makes.
 struct TwinAPI {
     let base: String
@@ -144,6 +168,19 @@ struct TwinAPI {
         request.httpBody = try JSONSerialization.data(withJSONObject: [
             "scenario_id": scenario, "include_cv_telemetry": cameras, "iterations": iterations,
         ])
+        return try await send(request)
+    }
+
+    /// Free text (Claude picks a preset experiment) or a preset by id, then the same simulation.
+    func ask(question: String = "", experimentId: String? = nil, cameras: Bool, iterations: Int) async throws -> AskResponse {
+        var request = URLRequest(url: try url("/api/ask"))
+        request.httpMethod = "POST"
+        // Claude takes a few seconds before the simulation starts.
+        request.timeoutInterval = 120
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        var body: [String: Any] = ["question": question, "include_cv_telemetry": cameras, "iterations": iterations]
+        if let experimentId { body["experiment_id"] = experimentId }
+        request.httpBody = try JSONSerialization.data(withJSONObject: body)
         return try await send(request)
     }
 }

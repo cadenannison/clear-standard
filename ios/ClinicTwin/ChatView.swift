@@ -36,7 +36,7 @@ struct ChatView: View {
 
     private var intro: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("Each answer comes from thousands of simulated shifts of this clinic. The demo runs five experiments; type a question or pick one below.")
+            Text("Each answer comes from thousands of simulated shifts of this clinic. Ask about delays, staffing, supplies or costs, or pick a question below.")
                 .foregroundStyle(.secondary)
             if let problem = model.connectionError {
                 VStack(alignment: .leading, spacing: 6) {
@@ -145,7 +145,14 @@ private struct TurnView: View {
 
             if let note = turn.note {
                 Text(note).foregroundStyle(.secondary).padding(.horizontal, 4)
+                if !turn.suggestions.isEmpty { suggestions }
             } else {
+                if let message = turn.message {
+                    Label(message, systemImage: "info.circle")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                        .padding(.horizontal, 4)
+                }
                 Group {
                     if let packet = turn.packet {
                         EvidenceView(packet: packet)
@@ -162,6 +169,32 @@ private struct TurnView: View {
 
                 if let packet = turn.packet { actions(packet) }
             }
+        }
+    }
+
+    /// Experiments the twin can run instead, when the question matched none.
+    private var suggestions: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            ForEach(turn.suggestions.prefix(4)) { preset in
+                Button { Task { await model.run(preset) } } label: {
+                    Text(preset.title).font(.footnote).multilineTextAlignment(.leading)
+                }
+                .buttonStyle(.bordered)
+                .buttonBorderShape(.capsule)
+                .tint(.primary)
+                .disabled(model.busy)
+            }
+        }
+        .padding(.horizontal, 4)
+    }
+
+    /// Runs the same experiment again with the OR cameras flipped.
+    private func rerun(cameras: Bool) async {
+        let asked = "Same question with OR cameras \(cameras ? "ON" : "OFF")"
+        if let experiment = turn.experiment {
+            await model.run(experiment, asked: asked, cameras: cameras)
+        } else if let scenario = turn.scenario {
+            await model.run(scenario, asked: asked, cameras: cameras)
         }
     }
 
@@ -183,10 +216,10 @@ private struct TurnView: View {
                 Image(systemName: "square.and.arrow.up").frame(width: 38, height: 34)
             }
             .accessibilityLabel("Share answer")
-            if let scenario = turn.scenario {
+            if turn.experiment != nil || turn.scenario != nil {
                 let other = !packet.auditReceipt.includeCvTelemetry
                 Button {
-                    Task { await model.run(scenario, asked: "Same question with OR cameras \(other ? "ON" : "OFF")", cameras: other) }
+                    Task { await rerun(cameras: other) }
                 } label: {
                     Label("Cameras \(other ? "on" : "off")", systemImage: "arrow.triangle.2.circlepath")
                         .font(.footnote.weight(.medium))
