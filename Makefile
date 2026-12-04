@@ -1,4 +1,4 @@
-.PHONY: setup lock engine engine-test dev-api dev-mcp ask-eval data-fetch data-build data-validate data-all check test format
+.PHONY: setup lock engine engine-test ios dev-api dev-mcp ask-eval data-fetch data-build data-validate data-all check test format
 
 # Installs the exact versions in requirements.lock, then the project itself.
 setup:
@@ -15,6 +15,18 @@ engine:
 
 engine-test:
 	cargo test --release --manifest-path engine/sim/Cargo.toml
+
+# iPhone client in the simulator. Needs Xcode and XcodeGen; start the API and web UI first.
+IOS_SIM ?= iPhone 17
+ios:
+	cd ios && xcodegen generate
+	xcodebuild -project ios/ClinicTwin.xcodeproj -scheme ClinicTwin -sdk iphonesimulator \
+		-destination 'platform=iOS Simulator,name=$(IOS_SIM)' -derivedDataPath ios/build \
+		CODE_SIGNING_ALLOWED=NO -quiet build
+	-xcrun simctl boot "$(IOS_SIM)"
+	open -a Simulator
+	xcrun simctl install "$(IOS_SIM)" ios/build/Build/Products/Debug-iphonesimulator/ClinicTwin.app
+	xcrun simctl launch "$(IOS_SIM)" dev.clinictwin.app
 
 dev-api:
 	.venv/bin/uvicorn orchestrator.main:app --reload --port 8000
