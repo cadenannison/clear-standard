@@ -220,6 +220,8 @@ def test_add_staff_live_narratives():
 def test_supply_and_vending_live_narratives():
     on, off = packet("cv_supply_savings", True), packet("cv_supply_savings", False)
     assert on.headline.startswith("Net savings of $273.3K over 18 months")
+    assert "in-room waste is not observed" in off.headline
+    assert "cannot be measured" in off.headline and "$0" not in text(off)
     assert "In-room waste is not observed" in off.plain_language_summary
     assert "rush-order cost" in off.plain_language_summary
     assert off.chart_title.startswith("ERP rush-order cost")
@@ -265,6 +267,84 @@ def test_flipped_signs_flip_the_words():
         malpractice_exposure_usd=(100, 100),
     )
     assert "rises" in vending.headline and "Please don't" not in text(vending)
+
+
+def banded(scenario_id: str, key: str, mean: float, p10: float, p90: float) -> EvidencePacket:
+    res = result(scenario_id, True, LIVE[(scenario_id, True)])
+    res.scenario_metrics[key] = MetricBand(mean=mean, p10=p10, p50=mean, p90=p90, unit="usd")
+    return build_evidence_packet("q", res)
+
+
+def test_immaterial_or_unsettled_gains_do_not_recommend_action():
+    tiny = packet("cv_supply_savings", True, net_savings_usd=(0, 3))
+    assert "too small" in tiny.recommendation and "Pilot" not in tiny.recommendation
+    wide = banded("cv_supply_savings", "net_savings_usd", 50_000, -40_000, 90_000)
+    assert wide.recommendation.startswith("Do not roll out yet")
+
+    key = "sterile_alt_net_margin_impact_usd"
+    small = banded("add_staff_10pct", key, 50, -40_000, 40_000)
+    assert small.recommendation.startswith("Add neither")
+    unsure = banded("add_staff_10pct", key, 30_000, -40_000, 90_000)
+    assert unsure.recommendation.startswith("Do not hire yet")
+    assert "sign is not settled" in unsure.plain_language_summary
+    nurses = banded("add_staff_10pct", "net_margin_impact_usd", 90_000, -5_000, 150_000)
+    assert nurses.recommendation.startswith("Do not add RNs yet")
+
+
+def test_nonzero_back_office_savings_are_reported_truthfully():
+    p = packet("cv_supply_savings", False, net_savings_usd=(0, 2_000))
+    assert "reports $2.0K" in p.headline and "in-room waste is not observed" in p.headline
+    assert "cannot be measured" not in text(p)
+
+
+@pytest.mark.parametrize(
+    ("after", "shown", "delta"),
+    [(560.6, "561 cases", "no change"), (559.6, "560 cases", "-1 cases (-0.2%)")],
+)
+def test_live_case_delta_agrees_with_printed_values(after, shown, delta):
+    p = packet("fire_sarah", True, quarterly_cases=(561.15, after))
+    card = next(c for c in p.delta_cards if c.label == "Cases per quarter")
+    assert (card.scenario_value, card.delta_display) == (shown, delta)
+
+
+def test_values_that_print_the_same_read_as_no_change_everywhere():
+    p = packet("or3_bottleneck", True, overtime_cost_usd=(58_965, 58_990))
+    card = next(c for c in p.delta_cards if c.label.startswith("Overtime"))
+    assert (card.delta_display, card.sentiment) == ("no change", "neutral")
+    assert "overtime cost holds at $59.0K" in p.plain_language_summary
+
+
+@pytest.mark.parametrize(
+    ("after", "headline"),
+    [
+        (11.4, "barely changes OR-3 delay: it edges down"),
+        (11.77, "does not change OR-3 delay: it holds at"),
+        (12.0, "does not cut OR-3 delay: it edges up"),
+    ],
+)
+def test_or3_headline_does_not_contradict_itself(after, headline):
+    assert headline in packet("or3_bottleneck", True, avg_delay_min=(11.77, after)).headline
+
+
+def test_non_turnover_loss_headline_agrees_in_number():
+    p = packet("fire_sarah", True, turnover_min=(24.0, 24.0))
+    assert "backfill and room time outweigh the payroll saved" in p.headline
+
+
+def test_vending_headline_names_the_actual_harm():
+    flat = {"quarterly_revenue_usd": (1_000, 1_000)}
+    exposure = packet("vending_machine", True, regulatory_shutdown_prob_pct=(1, 1), **flat)
+    assert exposure.headline.startswith("Please don't: malpractice exposure rises")
+    shutdown = packet("vending_machine", True, **flat)
+    assert shutdown.headline.startswith("Please don't: regulatory shutdown probability rises")
+
+
+@pytest.mark.parametrize("cv", [True, False])
+def test_live_period_labels_follow_the_horizon(cv):
+    metrics = LIVE[("cv_supply_savings", cv)]
+    p = build_evidence_packet("q", result("cv_supply_savings", cv, metrics, horizon_days=180))
+    assert all("18 months" not in card.label for card in p.delta_cards)
+    assert "(180 days)" in p.chart_title and "18 months" not in text(p)
 
 
 def test_case_changes_are_reported_only_when_present():
