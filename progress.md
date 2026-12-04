@@ -1,5 +1,24 @@
 # Project progress
 
+## 2026-12-03: live demo first pass
+
+Verified on a development Mac with the narrative, web and docs branches merged locally. Not yet
+pushed, merged or run on the demo host.
+
+| Area | Verified |
+| --- | --- |
+| Narratives | Live headlines, summaries and recommendations for all five scenarios, cameras on and off. Mock packets are byte-identical to `main`. |
+| API | All 10 live combinations returned identical packets on repeat (apart from `runtime_ms`) at 10,000 runs and at the 100,000 cap. Slowest request: 24 s (cameras-on supply savings at the cap). |
+| MCP | `run_clinic_simulation` over stdio returned live OR-3 packets with cameras on and off. |
+| Web UI | Headless Chrome: all five questions with cameras on and off, free-text routing, the live iteration cap, and the labelled fallback to recordings with the API stopped. |
+| Repository checks | `make engine-test`, `make check` (all tests, none skipped), `npm run check` and `npm run build` passed. |
+
+### Open work
+
+- **Demo host.** Run `make engine`, set `SIM_MODE=live`, and keep the API running after a reboot.
+- **Engine (Isaac).** The cameras-off OR-3 supply finding says raising the par level "moves the modelled delay only to 11.5 min", but that arm does not model the effect. OR-3 baseline on-time starts and overtime differ by camera setting for the same past. Instrument wait may be counted twice in case duration. Several scenario `overrides` are ignored by the live engine.
+- **Router.** Free text is matched strictly; use the suggestion chips if a phrasing gets no match.
+
 ## 2026-12-03
 
 | Area | Verified on the demo host |
