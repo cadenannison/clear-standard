@@ -122,11 +122,12 @@ button:disabled { cursor: default; opacity: .55; }
   .side section { flex: 1 1 220px; }
   .app { height: auto; min-height: 100vh; }
 }
-/* Loading state: the twin render with real progress on top. */
-.loader { position: relative; border: 1px solid var(--line); border-radius: 14px; overflow: hidden; aspect-ratio: 16 / 9; background: #fff; }
+/* Loading state: the twin render, with real progress in a strip under it (never over the room). */
+.loader { border: 1px solid var(--line); border-radius: 14px; overflow: hidden; background: #fff; }
+.loader-media { position: relative; aspect-ratio: 16 / 9; }
 .loader video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; image-rendering: pixelated; }
-.loader-panel { position: absolute; left: 14px; bottom: 14px; padding: 12px 14px; background: rgba(255,255,255,.92); border: 1px solid var(--line); border-radius: 12px; min-width: 260px; }
-.loader-steps { list-style: none; margin: 0 0 10px; padding: 0; display: grid; gap: 6px; font: 500 12.5px/1.3 var(--mono); color: #a9b1af; }
+.loader-panel { display: grid; grid-template-columns: 1fr minmax(180px, 34%); gap: 18px; align-items: center; padding: 12px 16px; border-top: 1px solid var(--line); background: var(--wash); }
+.loader-steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; font: 500 12.5px/1.3 var(--mono); color: #a9b1af; }
 .loader-steps li { display: flex; align-items: center; gap: 8px; }
 .loader-steps i { width: 12px; height: 12px; border-radius: 50%; border: 2px solid currentColor; flex: none; }
 .loader-steps li.active { color: var(--accent); }

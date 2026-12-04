@@ -41,7 +41,9 @@ export function TwinLoader({ steps, step, iterations }: { steps: string[]; step:
 
   return (
     <div className="loader">
-      <video ref={video} src={`${BASE}/twin-loading.mp4`} poster={`${BASE}/twin-loading-poster.png`} autoPlay muted loop playsInline aria-hidden="true" />
+      <div className="loader-media">
+        <video ref={video} src={`${BASE}/twin-loading.mp4?v=2`} poster={`${BASE}/twin-loading-poster.png?v=2`} autoPlay muted loop playsInline aria-hidden="true" />
+      </div>
       <div className="loader-panel" aria-live="polite">
         <ol className="loader-steps">
           {steps.map((s, i) => (
@@ -50,10 +52,12 @@ export function TwinLoader({ steps, step, iterations }: { steps: string[]; step:
             </li>
           ))}
         </ol>
-        <div className="loader-count">
-          <b>{count.toLocaleString()}</b> / {iterations.toLocaleString()} runs
+        <div className="loader-progress">
+          <div className="loader-count">
+            <b>{count.toLocaleString()}</b> / {iterations.toLocaleString()} runs
+          </div>
+          <div className="loader-bar"><i style={{ width: `${(count / iterations) * 100}%` }} /></div>
         </div>
-        <div className="loader-bar"><i style={{ width: `${(count / iterations) * 100}%` }} /></div>
       </div>
     </div>
   );
