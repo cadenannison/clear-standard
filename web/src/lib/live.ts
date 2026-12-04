@@ -3,7 +3,7 @@
 // demo ticks believably and always tells the same story. OR-3 (afternoon Ortho) runs
 // behind with staff leaving mid-case, which is what the twin then explains.
 
-export const HOSPITAL = { name: "Northgate General Hospital", unit: "Perioperative Services · Level 3" };
+export const HOSPITAL = { name: "Northgate General Hospital", unit: "Perioperative & Inpatient Services" };
 
 export type OrStatus = "in_case" | "turnover" | "idle";
 export interface OrRoom {
@@ -86,6 +86,78 @@ export function liveState(s: number): LiveState {
       { label: "Avg turnover", value: "31 min", note: "target 25", warn: true },
       { label: "PACU beds", value: `${pacuOcc.filter(Boolean).length} / 8` },
       { label: "Pre-op beds", value: `${preopOcc.filter(Boolean).length} / 10` },
+    ],
+    feed,
+  };
+}
+
+// ---------------------------------------------------------------- Level 4
+// Inpatient (med-surg) ward on the same floorplate. Cameras in each room see whether
+// the bed is occupied, whether a patient is dressed and waiting to go home, when the
+// room is being cleaned, and bed exits for fall-risk patients.
+
+export type WardStatus = "occupied" | "discharge" | "cleaning" | "vacant";
+export interface WardRoom { id: string; status: WardStatus; bedExit?: boolean; note: string }
+export interface WardState {
+  rooms: WardRoom[];
+  kpis: LiveState["kpis"];
+  feed: LiveState["feed"];
+}
+
+export const WARD_ROOMS = 26;
+// Base pattern (index = room), then a few rooms change while you watch.
+const BASE: WardStatus[] = [
+  "occupied", "occupied", "discharge", "occupied", "occupied", "cleaning",
+  "occupied", "occupied", "occupied", "discharge", "occupied", "vacant",
+  "occupied", "occupied", "occupied", "occupied",
+  "discharge", "occupied", "occupied", "occupied",
+  "occupied", "cleaning", "occupied",
+  "discharge", "occupied", "occupied",
+];
+const NOTES: Record<WardStatus, string> = {
+  occupied: "Patient in bed",
+  discharge: "Dressed, waiting for transport",
+  cleaning: "Room being cleaned",
+  vacant: "Ready for next patient",
+};
+
+const WARD_SCRIPT: { room: string; text: string; warn?: boolean }[] = [
+  { room: "412", text: "Room ready · cleaning finished" },
+  { room: "403", text: "Patient dressed, waiting 2 h 10 min", warn: true },
+  { room: "Desk", text: "PACU requesting 2 beds" },
+  { room: "416", text: "Bed exit · fall-risk patient", warn: true },
+  { room: "406", text: "Cleaning started" },
+  { room: "410", text: "Transport requested 47 min ago", warn: true },
+  { room: "421", text: "Visitor in room" },
+  { room: "412", text: "Admitted from PACU" },
+];
+
+export function wardState(sec: number): WardState {
+  const t = Math.max(0, Math.floor(sec));
+  const status = BASE.slice();
+  if (t >= 30) status[11] = "occupied"; // the vacant room is filled from PACU
+  if (Math.floor(t / 40) % 2 === 1) status[5] = "vacant"; // cleaning finishes, then the next one starts
+  const bedExit = Math.floor(t / 6) % 3 === 0; // a fall-risk bed exit flickers on and off
+  const rooms = status.map((st, i) => ({
+    id: String(401 + i),
+    status: st,
+    bedExit: i === 15 && bedExit,
+    note: i === 15 && bedExit ? "Bed exit · fall-risk patient" : NOTES[st],
+  }));
+  const count = (k: WardStatus) => status.filter((x) => x === k).length;
+  const shown = Math.min(WARD_SCRIPT.length, 4 + Math.floor(t / FEED_EVERY));
+  const feed = [];
+  for (let i = shown - 1; i >= Math.max(0, shown - 6); i--) {
+    feed.push({ id: i, at: clockAt(i < 4 ? (i - 4) * 95 : (i - 4) * FEED_EVERY).slice(0, 5), ...WARD_SCRIPT[i] });
+  }
+  return {
+    rooms,
+    kpis: [
+      { label: "Beds occupied", value: `${WARD_ROOMS - count("vacant") - count("cleaning")} / ${WARD_ROOMS}` },
+      { label: "Ready to discharge", value: String(count("discharge")), note: "waiting on transport", warn: true },
+      { label: "Avg discharge wait", value: "2.4 h", note: "target 1 h", warn: true },
+      { label: "Rooms cleaning", value: String(count("cleaning")) },
+      { label: "PACU holds for beds", value: "2", warn: true },
     ],
     feed,
   };

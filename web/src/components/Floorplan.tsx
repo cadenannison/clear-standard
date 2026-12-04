@@ -11,8 +11,8 @@ import type { LiveState, OrRoom } from "@/lib/live";
 type Rect = [number, number, number, number]; // x0, y0, x1, y1
 
 /** Exterior outline: west wing, spine with stair towers, east wing, projecting lobby. */
-const OUTLINE = "M40 60 L760 60 L760 40 L920 40 L920 60 L1360 60 L1360 720 L1320 760 L1000 760 L1000 640 L920 640 L920 800 L760 800 L760 720 L40 720 Z";
-const inside = (x: number, y: number) =>
+export const OUTLINE = "M40 60 L760 60 L760 40 L920 40 L920 60 L1360 60 L1360 720 L1320 760 L1000 760 L1000 640 L920 640 L920 800 L760 800 L760 720 L40 720 Z";
+export const inside = (x: number, y: number) =>
   (x > 40 && x < 760 && y > 60 && y < 720) || (x > 760 && x < 920 && y > 40 && y < 800) ||
   (x > 920 && x < 1360 && y > 60 && y < 560) || (x > 1000 && x < 1360 && y > 560 && y < 760) ||
   (x > 920 && x < 1000 && y > 560 && y < 640);
@@ -24,15 +24,10 @@ const OR_RECT: Record<OrRoom["id"], Rect> = {
   "OR-2": [380, 460, 600, 660],
 };
 
-const CORRIDOR = "#f2f5f4";
-const ROOMS: { name: string; r: Rect; fill?: string; vertical?: boolean; hide?: boolean }[] = [
-  { name: "Perimeter corridor", r: [40, 60, 760, 720], fill: CORRIDOR, hide: true },
-  { name: "Scrub", r: [320, 120, 380, 330] },
-  { name: "Equipment", r: [600, 120, 700, 330] },
-  { name: "Sterile core · restricted", r: [100, 330, 600, 460], fill: "#f7fbfc" },
-  { name: "Anesthesia work", r: [600, 330, 700, 460] },
-  { name: "Scrub", r: [320, 460, 380, 660] },
-  { name: "Equipment", r: [600, 460, 700, 660] },
+export const CORRIDOR = "#f2f5f4";
+
+/** The building's central spine: same on every floor (stairs, staff corridor, elevators). */
+export const SPINE: { name: string; r: Rect; fill?: string; vertical?: boolean }[] = [
   { name: "Stair 1", r: [760, 40, 920, 130] },
   { name: "Staff corridor", r: [760, 130, 830, 720], fill: CORRIDOR, vertical: true },
   { name: "Staff lounge", r: [830, 130, 920, 270] },
@@ -42,6 +37,16 @@ const ROOMS: { name: string; r: Rect; fill?: string; vertical?: boolean; hide?: 
   { name: "", r: [830, 560, 1000, 640], fill: CORRIDOR },
   { name: "Utility", r: [830, 640, 920, 720] },
   { name: "Stair 2", r: [760, 720, 920, 800] },
+];
+export type Rect4 = Rect;
+const ROOMS: { name: string; r: Rect; fill?: string; vertical?: boolean; hide?: boolean }[] = [
+  { name: "Perimeter corridor", r: [40, 60, 760, 720], fill: CORRIDOR, hide: true },
+  { name: "Scrub", r: [320, 120, 380, 330] },
+  { name: "Equipment", r: [600, 120, 700, 330] },
+  { name: "Sterile core · restricted", r: [100, 330, 600, 460], fill: "#f7fbfc" },
+  { name: "Anesthesia work", r: [600, 330, 700, 460] },
+  { name: "Scrub", r: [320, 460, 380, 660] },
+  { name: "Equipment", r: [600, 460, 700, 660] },
   { name: "Pre-op holding", r: [920, 60, 1260, 270] },
   { name: "Patient WC", r: [1260, 60, 1360, 140] },
   { name: "Consult", r: [1260, 140, 1360, 270] },
@@ -51,7 +56,7 @@ const ROOMS: { name: string; r: Rect; fill?: string; vertical?: boolean; hide?: 
 const LOBBY = "M1000 560 L1360 560 L1360 720 L1320 760 L1000 760 Z";
 
 // Doors: gap centre on a wall; swing draws a leaf and arc, otherwise a sliding gap.
-const DOORS: { x: number; y: number; w: number; horiz: boolean; swing?: 1 | -1 }[] = [
+const DOORS: DoorSpec[] = [
   { x: 210, y: 120, w: 44, horiz: true, swing: -1 }, { x: 490, y: 120, w: 44, horiz: true, swing: -1 },
   { x: 210, y: 660, w: 44, horiz: true, swing: 1 }, { x: 490, y: 660, w: 44, horiz: true, swing: 1 },
   { x: 210, y: 330, w: 32, horiz: true }, { x: 490, y: 330, w: 32, horiz: true },
@@ -72,7 +77,7 @@ const CAMERAS: [number, number][] = [
 
 const STATUS_LABEL: Record<OrRoom["status"], string> = { in_case: "IN CASE", turnover: "TURNOVER", idle: "IDLE" };
 
-function Bed({ x, y, on, w = 30, h = 50 }: { x: number; y: number; on: boolean; w?: number; h?: number }) {
+export function Bed({ x, y, on, w = 30, h = 50 }: { x: number; y: number; on: boolean; w?: number; h?: number }) {
   return (
     <g className={on ? "bed on" : "bed"}>
       <rect x={x} y={y} width={w} height={h} rx={5} />
@@ -81,7 +86,8 @@ function Bed({ x, y, on, w = 30, h = 50 }: { x: number; y: number; on: boolean; 
   );
 }
 
-function Door({ x, y, w, horiz, swing }: (typeof DOORS)[number]) {
+export type DoorSpec = { x: number; y: number; w: number; horiz: boolean; swing?: 1 | -1 };
+export function Door({ x, y, w, horiz, swing }: DoorSpec) {
   const h = w / 2;
   const gap = horiz ? <line x1={x - h} y1={y} x2={x + h} y2={y} className="door-gap" /> : <line x1={x} y1={y - h} x2={x} y2={y + h} className="door-gap" />;
   if (!swing) return gap;
@@ -97,7 +103,7 @@ function Door({ x, y, w, horiz, swing }: (typeof DOORS)[number]) {
 }
 
 /** Exterior glazing: window runs along the outside walls. */
-function Windows() {
+export function Windows() {
   const runs: [number, number, number, number][] = [];
   for (let x = 70; x < 740; x += 70) runs.push([x, 60, x + 38, 60], [x, 720, x + 38, 720]);
   for (let y = 100; y < 690; y += 70) runs.push([40, y, 40, y + 38]);
@@ -111,10 +117,72 @@ function Windows() {
   );
 }
 
-function Columns() {
+export function Columns() {
   const pts: [number, number][] = [];
   for (let x = 100; x <= 1320; x += 110) for (let y = 120; y <= 720; y += 100) if (inside(x, y)) pts.push([x, y]);
   return <g className="columns">{pts.map(([x, y], i) => <rect key={i} x={x - 4} y={y - 4} width={8} height={8} />)}</g>;
+}
+
+/** Spine rooms with their fixtures (elevator cars, stair treads, lounge table). */
+export function Spine() {
+  return (
+    <g>
+      {SPINE.map((room, i) => <RoomShape key={i} {...room} />)}
+      <g className="furniture">
+        {[0, 1, 2, 3].map((i) => {
+          const x = 840 + (i % 2) * 42, y = 330 + Math.floor(i / 2) * 60;
+          return <g key={`e${i}`}><rect x={x} y={y} width={34} height={34} rx={2} /><line x1={x} y1={y} x2={x + 34} y2={y + 34} /><line x1={x + 34} y1={y} x2={x} y2={y + 34} /></g>;
+        })}
+        {Array.from({ length: 12 }, (_, i) => <line key={`n${i}`} x1={772 + i * 12} y1={66} x2={772 + i * 12} y2={122} />)}
+        {Array.from({ length: 12 }, (_, i) => <line key={`m${i}`} x1={772 + i * 12} y1={728} x2={772 + i * 12} y2={792} />)}
+        <rect x={845} y={170} width={60} height={40} rx={6} />
+      </g>
+    </g>
+  );
+}
+
+/** A room rectangle with its label (rotated for tall corridors). */
+export function RoomShape({ name, r, fill, vertical, hide }: { name: string; r: Rect; fill?: string; vertical?: boolean; hide?: boolean }) {
+  const [x0, y0, x1, y1] = r;
+  return (
+    <g>
+      <rect x={x0} y={y0} width={x1 - x0} height={y1 - y0} className="room" style={fill ? { fill } : undefined} />
+      {name && !hide && (vertical ? (
+        <text className="room-label" transform={`translate(${(x0 + x1) / 2 + 4} ${(y0 + y1) / 2}) rotate(-90)`} textAnchor="middle">{name.toUpperCase()}</text>
+      ) : (
+        <text className="room-label" x={x0 + 10} y={y0 + 20}>{name.toUpperCase()}</text>
+      ))}
+    </g>
+  );
+}
+
+/** Scale bar and north arrow. */
+export function PlanFurniture() {
+  return (
+    <>
+      <g transform="translate(60 790)" className="scale">
+        <rect width={100} height={6} /><rect x={100} width={100} height={6} className="alt" />
+        <text x={0} y={22}>0</text><text x={90} y={22}>5 m</text><text x={186} y={22}>10 m</text>
+      </g>
+      <g transform="translate(1330 795)" className="north">
+        <path d="M0 -22 L9 8 L0 2 L-9 8 Z" /><text y={24} textAnchor="middle">N</text>
+      </g>
+    </>
+  );
+}
+
+export function Cameras({ at }: { at: [number, number][] }) {
+  return (
+    <>
+      {at.map(([x, y], i) => (
+        <g key={`c${i}`} className="cam" transform={`translate(${x} ${y})`}>
+          <rect x={-8} y={-6} width={16} height={12} rx={2} />
+          <circle r={3} className="lens" />
+          <circle cx={9} cy={-7} r={2.8} className="rec" />
+        </g>
+      ))}
+    </>
+  );
 }
 
 function OrFurniture({ r }: { r: Rect }) {
@@ -171,19 +239,8 @@ export function Floorplan({ state, selected, onSelect, onOpenTwin }: {
       <text x={1180} y={808} textAnchor="middle" className="room-label">MAIN ENTRANCE</text>
 
       <path d={OUTLINE} className="slab" />
-      {ROOMS.map((room, i) => {
-        const [x0, y0, x1, y1] = room.r;
-        return (
-          <g key={i}>
-            <rect x={x0} y={y0} width={x1 - x0} height={y1 - y0} className="room" style={room.fill ? { fill: room.fill } : undefined} />
-            {room.name && !room.hide && (room.vertical ? (
-              <text className="room-label" transform={`translate(${(x0 + x1) / 2 + 4} ${(y0 + y1) / 2}) rotate(-90)`} textAnchor="middle">{room.name.toUpperCase()}</text>
-            ) : (
-              <text className="room-label" x={x0 + 10} y={y0 + 20}>{room.name.toUpperCase()}</text>
-            ))}
-          </g>
-        );
-      })}
+      {ROOMS.map((room, i) => <RoomShape key={i} {...room} />)}
+      <Spine />
       <path d={LOBBY} className="room" style={{ fill: "#fbfcfc" }} />
       <text className="room-label" x={1010} y={580}>LOBBY · FAMILY WAITING</text>
       {Object.entries(OR_RECT).map(([id, [x0, y0, x1, y1]]) => (
@@ -200,13 +257,6 @@ export function Floorplan({ state, selected, onSelect, onOpenTwin }: {
         {[0, 1, 2, 3, 4, 5, 6].map((i) => <rect key={`t${i}`} x={130 + i * 56} y={420} width={40} height={14} rx={2} />)}
         <rect x={540} y={380} width={40} height={40} rx={2} />
         <line x1={540} y1={380} x2={580} y2={420} /><line x1={580} y1={380} x2={540} y2={420} />
-        {[0, 1, 2, 3].map((i) => {
-          const x = 840 + (i % 2) * 42, y = 330 + Math.floor(i / 2) * 60;
-          return <g key={`e${i}`}><rect x={x} y={y} width={34} height={34} rx={2} /><line x1={x} y1={y} x2={x + 34} y2={y + 34} /><line x1={x + 34} y1={y} x2={x} y2={y + 34} /></g>;
-        })}
-        {Array.from({ length: 12 }, (_, i) => <line key={`n${i}`} x1={772 + i * 12} y1={66} x2={772 + i * 12} y2={122} />)}
-        {Array.from({ length: 12 }, (_, i) => <line key={`m${i}`} x1={772 + i * 12} y1={728} x2={772 + i * 12} y2={792} />)}
-        <rect x={845} y={170} width={60} height={40} rx={6} />
         <rect x={1060} y={410} width={180} height={44} rx={22} />
         {Array.from({ length: 4 }, (_, r) => Array.from({ length: 8 }, (_, c) => <rect key={`w${r}${c}`} x={1030 + c * 24} y={606 + r * 30} width={15} height={15} rx={2} />))}
         <path d="M1250 600 L1340 600 L1340 640 L1300 640 L1300 620 L1250 620 Z" />
@@ -223,20 +273,8 @@ export function Floorplan({ state, selected, onSelect, onOpenTwin }: {
         <OrOverlay key={room.id} room={room} r={OR_RECT[room.id]} active={selected === room.id}
           onClick={() => (room.id === "OR-3" ? onOpenTwin() : onSelect(room.id))} />
       ))}
-      {CAMERAS.map(([x, y], i) => (
-        <g key={`c${i}`} className="cam" transform={`translate(${x} ${y})`}>
-          <rect x={-8} y={-6} width={16} height={12} rx={2} />
-          <circle r={3} className="lens" />
-          <circle cx={9} cy={-7} r={2.8} className="rec" />
-        </g>
-      ))}
-      <g transform="translate(60 790)" className="scale">
-        <rect width={100} height={6} /><rect x={100} width={100} height={6} className="alt" />
-        <text x={0} y={22}>0</text><text x={90} y={22}>5 m</text><text x={186} y={22}>10 m</text>
-      </g>
-      <g transform="translate(1330 795)" className="north">
-        <path d="M0 -22 L9 8 L0 2 L-9 8 Z" /><text y={24} textAnchor="middle">N</text>
-      </g>
+      <Cameras at={CAMERAS} />
+      <PlanFurniture />
     </svg>
   );
 }
