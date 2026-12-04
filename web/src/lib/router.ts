@@ -59,7 +59,7 @@ const RULES: Rule[] = [
       terminating termination dismiss dismissed dismissing lose loses losing lost loss remove removes removed removing
       replace replaced replacing lay lays laid laying off quit quits quitting resign resigns resigned resignation
       retire retires retired retiring leave leaves leaving left gone no longer gave gives put puts handed notice
-      departure exit decides decided suddenly yesterday today operational operations financial revenue cost costs
+      departure exit decides decided suddenly yesterday today gets got break breaks next month operational operations financial revenue cost costs
       team cover handle`),
   },
   {
@@ -69,7 +69,7 @@ const RULES: Rule[] = [
       has(q, /\b(increas\w*|add(s|ed|ing)?|hir(e|es|ed|ing)|more|extra|additional|boost\w*|expand\w*|grow\w*)\b|\b10%/),
     horizon: QUARTER,
     words: words(`nurse nurses nursing rn rns circulator circulators staff staffing headcount team sterile processing
-      tech techs technician technicians increase increases increased increasing add adds added adding hire hires hired
+      tech techs technician technicians help helps worth increase increases increased increasing add adds added adding hire hires hired
       hiring more extra additional another boost expand grow bring onboard recruit planning plan operating room 10%`),
   },
   {
