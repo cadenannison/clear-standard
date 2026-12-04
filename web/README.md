@@ -38,7 +38,7 @@ and `npm run build` re-copy it; `npm run check` fails if the copy drifts. Do not
 
 Output: one `EvidencePacket` per question, rendered by `src/components/Evidence.tsx`
 (delta cards, p10/p50/p90 chart, bottlenecks by source system, audit receipt), after the
-4-step ticker `Querying 5 clinic feeds` -> `Calibrating twin` -> `Running N simulations` -> `Verifying evidence receipt`.
+3-step ticker `Loading calibrated clinic baseline` -> `Running N simulations` -> `Verifying evidence receipt`.
 
 When the orchestrator accepts free text (an LLM experiment designer), replace
 `routeQuestion` with that call; nothing else in the UI needs to change.

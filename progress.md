@@ -1,5 +1,22 @@
 # Project progress
 
+## 2026-12-04: pre-demo fixes
+
+Uncommitted in `~/dev/clear-standard` (`main`).
+
+- `pyproject.toml`: FastAPI pinned to `>=0.115,<0.130`; `make setup` installed 0.129.2.
+- `web/src/app/page.tsx`: new empty-state heading; the ticker now has 3 steps.
+- `orchestrator/interpreter.py` and 10 files in `web/src/fixtures/`: the badge starts `Data: …`
+  instead of a confidence level. The field name is unchanged.
+- `tests/test_interpreter_live.py`: updated the 10 mock packet hashes, after confirming that
+  restoring the old badge text reproduces all 10 previous hashes.
+- Mock packets now differ from `main` only in the `confidence_badge` text; this supersedes the
+  2026-12-03 note that they are byte-identical.
+- Merged Reed's #8: dropped the `fastapi<0.130` pin for #8's pins (`fastapi>=0.165.1`,
+  `opentelemetry-api<1.46`, `requirements.lock`).
+- Checks: `make check` passed (103 tests with #8 merged). In `web/`, `npm run check` and `npm run build` passed
+  after `npm ci`. The API health check and the web UI still need a hand test.
+
 ## 2026-12-03: live demo first pass
 
 Verified on a development Mac with the narrative, web and docs branches merged locally. Not yet
