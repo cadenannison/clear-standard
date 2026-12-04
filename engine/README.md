@@ -48,6 +48,35 @@ Events are ordered by time, then by the order they were scheduled. Every random 
 (seed, iteration, day, purpose, room, case), so a seed replays exactly, results do not depend on
 thread count, and every arm of an experiment sees the same schedule and durations.
 
+## Scenario overrides
+
+`translators.py` reads these keys from `ExperimentSpec.overrides`. Anything else is ignored.
+
+| Scenario | Override | Effect |
+|---|---|---|
+| `or3_bottleneck` | `or3_sku007_par_level` | Trays held in OR-3 (default 4; today 2, so 1 is a cut) |
+| `fire_sarah` | `key_employee_change` | `leave` (default), `replace` (a regular RN fills her slot), `half_shifts`, `all_shifts` |
+| `add_staff_10pct` | `rn_circulator_pct_delta` | RN circulators +/- a share (default +10%) |
+| | `rn_circulator_count_delta` | RN circulators +/- a headcount; takes precedence over the share |
+| | `compare_sterile_tech_plus_1` | Adds the +1 sterile tech arm (cameras on; default true) |
+| `cv_supply_savings` | `target_waste_rate` | Opened-but-unused rate the cards learn toward (default 5%) |
+| `vending_machine` | `sterility_breach_prob` | Share of dispensed parts with a sterility breach |
+
+`operations` (live only) takes exactly one lever per experiment:
+
+| Override | Effect |
+|---|---|
+| `cancel_rate_scale` | Same-day cancellation rate x scale (0.5 halves it) |
+| `daily_cases_delta` | Booked cases per day +/- n; rooms still cap the day |
+| `turnover_delta_min` | Turnover +/- n minutes (floor 5 min) |
+| `start_delay_scale` | Case start lateness x scale (0 = every case on time) |
+| `close_room` | `OR-1`..`OR-4` closed; its cases are not rebooked, staff stay the same |
+| `callout_scale` | Staff call-out rate x scale |
+| `sterile_tech_delta` | Sterile processing techs +/- n; with cameras off only their wages show |
+
+Its net margin metric is revenue change, minus OR overtime (room time past its booked finish at
+the assumed OR-minute cost), minus RN payroll and backfill, minus any added techs' wages.
+
 ## Camera toggle
 
 With `include_cv_telemetry=false` the translators build the arm from back-office data only:
@@ -64,8 +93,9 @@ No `CV_SENSOR` finding and no camera-only metric is emitted with cameras off.
 
 ## Assumptions to know before quoting a number
 
-- **Case volume is booked, not capacity-driven.** No scenario changes how many cases are booked,
-  so `quarterly_cases` and `cases_per_day` are the same in every arm. Money effects come from
+- **Case volume is booked, not capacity-driven.** Only the `operations` levers for
+  cancellations, daily volume and room closure change how many cases complete; in the other
+  scenarios `quarterly_cases` and `cases_per_day` are the same in every arm. Money effects come from
   payroll, backfill overtime, and non-operating room minutes (lateness, turnover, instrument
   waits) priced at `economics.assumed_or_minute_cost_usd`.
 - **Tuning constants** in `translators.py` (tray need rate, reprocessing time, sets per case,
