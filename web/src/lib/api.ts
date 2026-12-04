@@ -1,7 +1,7 @@
 // The UI's only door to the backend: the orchestrator (POST /api/simulate).
 // It never imports the engine. If the API is unreachable, or fixtures are forced,
 // it serves recorded Evidence Packets so the demo never blanks.
-import type { EvidencePacket, ScenarioId, SimulateRequest } from "@/contracts/types";
+import type { AskRequest, AskResponse, EvidencePacket, ScenarioId, SimulateRequest } from "@/contracts/types";
 import scenariosFixture from "@/fixtures/scenarios.json";
 
 export const API_BASE = (process.env.NEXT_PUBLIC_API_BASE || "http://127.0.0.1:8000").replace(/\/$/, "");
@@ -9,6 +9,8 @@ const FORCE_FIXTURES = process.env.NEXT_PUBLIC_USE_FIXTURES === "1";
 // Health and scenario lookups fail fast; a large live simulation can take much longer.
 const LOOKUP_TIMEOUT_MS = 5_000;
 const SIMULATE_TIMEOUT_MS = 60_000;
+// /api/ask = Claude picks a preset (a few seconds), then the same simulation.
+const ASK_TIMEOUT_MS = 90_000;
 // Mirrors the orchestrator's default live-mode cap (LIVE_MAX_ITERATIONS).
 export const LIVE_MAX_ITERATIONS = 100_000;
 
@@ -97,4 +99,22 @@ export async function simulate(req: SimulateRequest): Promise<SimulateOutcome> {
     }
   }
   return { packet: await fixturePacket(req), source: "fixtures", error: "recorded results are forced (NEXT_PUBLIC_USE_FIXTURES=1)" };
+}
+
+/**
+ * Free text -> the orchestrator's Claude router -> one preset experiment -> Evidence Packet.
+ * Returns null when the API is unreachable or recordings are forced; the caller then uses the
+ * local keyword router (src/lib/router.ts) and recorded packets instead.
+ */
+export async function ask(req: AskRequest): Promise<AskResponse | null> {
+  if (FORCE_FIXTURES) return null;
+  try {
+    return await getJson<AskResponse>("/api/ask", ASK_TIMEOUT_MS, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(req),
+    });
+  } catch {
+    return null;
+  }
 }

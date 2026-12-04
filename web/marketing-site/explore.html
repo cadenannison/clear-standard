@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Explore the scan — Daentra Digital Twin</title>
+<link rel="icon" href="data:," />
+<link rel="stylesheet" href="styles.css?v=5" />
+</head>
+<body>
+
+<header class="nav">
+  <div class="wrap">
+    <a class="brand" href="index.html" aria-label="Daentra home">
+      <span class="brand-mark" aria-hidden="true"><span></span><span></span><span></span><span></span></span>
+      Daentra
+    </a>
+    <nav class="nav-links" aria-label="Main">
+      <a href="index.html">Overview</a>
+      <a href="scenarios.html">Test anything</a>
+      <a href="explore.html" aria-current="page">Explore the scan</a>
+      <a href="demo/">Demo</a>
+    </nav>
+  </div>
+</header>
+
+<main class="explore">
+  <div class="explore-stage">
+    <canvas id="stage" class="pixel" aria-label="An operating room being scanned into its digital twin. Drag to orbit, scroll to zoom, R to reset."></canvas>
+    <span class="explore-hint">Drag to orbit · scroll to zoom · R to reset</span>
+  </div>
+  <div class="explore-bar">
+    <button class="btn btn-primary" id="play" type="button">▶ Play</button>
+    <label for="scrub" id="scan-label">Room as it is today</label>
+    <input type="range" id="scrub" min="0" max="1000" value="0" aria-label="Scan progress" />
+    <button class="btn btn-ghost" id="reset" type="button">Reset view</button>
+  </div>
+</main>
+
+<script>window.__DIORAMA_EMBED = true;</script>
+<script src="assets/twin.js"></script>
+<script>
+// The slider scrubs the diorama's own timeline from just before the Daentra camera
+// engages (room as it is) to the full twin with its data tags open. The scene is a
+// pure function of t, so scrubbing back and forth is exact; orbit is kept.
+(function () {
+  const T0 = 3.3, T1 = 6.45;
+  const d = window.__diorama;
+  const scrub = document.getElementById('scrub');
+  const label = document.getElementById('scan-label');
+  const play = document.getElementById('play');
+  if (!d) { label.textContent = 'This page needs WebGL'; scrub.disabled = play.disabled = true; return; }
+
+  function show(p) {
+    d.seek(T0 + (T1 - T0) * p);
+    label.textContent = p < 0.02 ? 'Room as it is today' : p < 0.98 ? `Scanning · ${Math.round(p * 100)}%` : 'Digital twin ready';
+  }
+  let anim = null;
+  function stop() { if (anim) cancelAnimationFrame(anim); anim = null; play.textContent = '▶ Play'; }
+  scrub.addEventListener('input', () => { stop(); show(scrub.value / 1000); });
+  play.addEventListener('click', () => {
+    if (anim) return stop();
+    if (+scrub.value >= 1000) scrub.value = 0;
+    play.textContent = '❚❚ Pause';
+    let last = performance.now();
+    const step = (now) => {
+      const v = Math.min(1000, +scrub.value + ((now - last) / 4000) * 1000); // full scan in 4 s
+      last = now;
+      scrub.value = v;
+      show(v / 1000);
+      if (v >= 1000) return stop();
+      anim = requestAnimationFrame(step);
+    };
+    anim = requestAnimationFrame(step);
+  });
+  document.getElementById('reset').addEventListener('click', () => { d.view(); show(scrub.value / 1000); });
+  show(0);
+})();
+</script>
+</body>
+</html>
