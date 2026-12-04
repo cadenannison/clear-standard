@@ -4,17 +4,10 @@
 // runs, shown across a hospital surgical floor. It sets the scene; the new capability,
 // the digital twin, opens from here (OR-3's alert, or "Test a change in the twin").
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Floorplan } from "@/components/Floorplan";
 import { HOSPITAL, liveState, type OrRoom } from "@/lib/live";
-
-// One-click scenarios (each routes to a twin experiment).
-const EXAMPLES = [
-  "What if we add 10% more OR nurses?",
-  "What happens if Sarah Chen leaves?",
-  "What if cameras tune supply reorder levels?",
-  "What if we put a vending machine in the lobby?",
-];
 
 export default function Live() {
   const router = useRouter();
@@ -29,13 +22,7 @@ export default function Live() {
   const or3 = s.ors.find((o) => o.id === "OR-3")!;
   const sel = selected ? s.ors.find((o) => o.id === selected) : null;
   const openOr3 = () => router.push("/twin/?prefill=or3_bottleneck");
-  const [question, setQuestion] = useState("");
-  const askTwin = (e: React.FormEvent) => {
-    e.preventDefault();
-    const q = question.trim();
-    router.push(q ? `/twin/?ask=${encodeURIComponent(q)}` : "/twin/");
-  };
-  const runExample = (q: string) => router.push(`/twin/?ask=${encodeURIComponent(q)}`);
+
 
   return (
     <div className="live">
@@ -66,22 +53,10 @@ export default function Live() {
           <Floorplan state={s} selected={selected} onSelect={setSelected} onOpenTwin={openOr3} />
 
           {/* The new capability, front and centre under the live view. */}
-          <form className="scenario-bar" onSubmit={askTwin}>
-            <div className="scenario-head">
-              <span className="new-badge">New · Digital twin</span>
-              <h2>Test a new scenario</h2>
-              <p>Try any change on a digital copy of this floor first. The twin runs thousands of simulations and shows what would happen before you touch the real one.</p>
-            </div>
-            <div className="scenario-ask">
-              <input value={question} onChange={(e) => setQuestion(e.target.value)} placeholder="What if we add 10% more OR nurses?" aria-label="Describe a scenario to test" />
-              <button className="btn" type="submit">Run in the twin →</button>
-            </div>
-            <div className="scenario-examples" aria-label="Example scenarios">
-              {EXAMPLES.map((q) => (
-                <button key={q} type="button" className="chip" onClick={() => runExample(q)}>{q}</button>
-              ))}
-            </div>
-          </form>
+          <Link className="scenario-button" href="/twin/">
+            <span className="new-badge">New · Digital twin</span>
+            <span className="scenario-button-title">Test a new scenario →</span>
+          </Link>
         </section>
 
         <aside className="live-side">
