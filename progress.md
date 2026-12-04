@@ -1,5 +1,18 @@
 # Project progress
 
+## 2026-12-04: /twin wired to /api/ask
+
+Uncommitted in `~/dev/clear-standard` (`main`). Ported from `feat/web-ask-chat` (601574f).
+
+- `web/src/lib/api.ts`: added `ask()` (`POST /api/ask`, 90 s timeout).
+- `web/src/app/twin/page.tsx`: free text, including `?ask=` from `/live/`, goes through
+  `/api/ask`, with the local keyword router and `/api/simulate` as fallback. Added the match
+  step, preset suggestion chips and the preset-aware camera re-run. Runs still show the twin
+  animation for at least 5.4 s; a "no match" answer shows its note as soon as it arrives.
+- `web/README.md`: updated the Question row and ticker text for `/twin/`.
+- Checks: `npm ci`, `npm run check`, `npm run build` and `make check` (110 tests) passed.
+  No browser or hand test yet.
+
 ## 2026-12-04: pre-demo fixes
 
 Uncommitted in `~/dev/clear-standard` (`main`).
