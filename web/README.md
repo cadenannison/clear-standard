@@ -50,5 +50,6 @@ npm run check   # contract drift + router cases + TypeScript + ESLint
 npm run build   # static export to web/out/ (NEXT_PUBLIC_BASE_PATH for a sub-path host)
 ```
 
-Fixtures were recorded from the mock API on 2026-12-03. Re-record after mock numbers change:
+Fixtures were recorded from the live engine API (10,000 runs, seed 42) on 2026-12-03.
+Re-record after live numbers or narratives change:
 `for s in ...; curl -X POST $API/api/simulate ... > src/fixtures/<scenario>-<true|false>.json`.
