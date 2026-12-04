@@ -1,6 +1,6 @@
 """Check the Claude question router against labelled questions. Calls the real API.
 
-    make ask-eval        # live catalog (~55 presets); about 30 short requests
+    make ask-eval        # live catalog (131 presets); about 60 short requests
 
 Needs ANTHROPIC_API_KEY. Each case lists the experiments that may run; ("offer", ids) means the
 closest preset must be offered without running; None means "no match". Scoring uses the final
@@ -41,9 +41,42 @@ CASES: list[tuple[str, Expected]] = [
     # ...a period gap or a large size gap is only offered
     ("losing Sarah, impact over 4 months", ("offer", {"fire_sarah", "fire_sarah_180d"})),
     ("raise the OR-3 tray par level to 8", ("offer", {"or3_bottleneck", "or3_par6_90d"})),
+    # Cuts, headcounts and the other Sarah Chen changes
+    ("what happens if we cut nursing staff by 10%?", {"cut_rn_10pct_90d", "cut_rn_10pct_365d"}),
+    ("trim the OR nursing team 20% for the next year", {"cut_rn_20pct_365d"}),
+    ("what if we hire 2 more circulating nurses this quarter", {"rn_plus2_90d"}),
+    ("add 3 RNs for a year, worth it?", {"rn_plus3_365d"}),
+    ("one of our nurses quits, what happens next quarter?", {"rn_minus1_90d"}),
+    ("we might lose two RNs and not backfill them", {"rn_minus2_90d", "rn_minus2_365d"}),
+    ("Sarah quits and we hire a replacement nurse, impact next quarter?", {"sarah_replace_90d"}),
+    ("what if Sarah Chen goes part time for the next year", {"sarah_half_shifts_365d"}),
+    ("could we get Sarah on every shift? impact this quarter", {"sarah_all_shifts_90d"}),
+    ("cut the OR-3 arthroscopy tray par to 1 to save inventory", {"or3_par1_90d"}),
+    # Operations levers
+    ("what if we halve same-day cancellations this quarter", {"ops_cancel_half_90d"}),
+    (
+        "if no cases ever got cancelled on the day, what's that worth over a year?",
+        {"ops_cancel_zero_365d"},
+    ),
+    ("cancellations go up 50% next quarter, what happens", {"ops_cancel_up_half_90d"}),
+    ("book one more surgery a day for the next year", {"ops_volume_plus1_365d"}),
+    ("squeeze in 2 extra cases per day this quarter", {"ops_volume_plus2_90d"}),
+    ("turnover between cases 5 minutes faster, impact this quarter?", {"ops_turnover_minus5_90d"}),
+    ("what if room turnover took 10 min less over a year", {"ops_turnover_minus10_365d"}),
+    ("what if every case started on time this quarter", {"ops_start_on_time_90d"}),
+    ("close OR-4 for the next three months", {"ops_close_or4_90d"}),
+    ("shut down OR-2 for a year, what do we lose?", {"ops_close_or2_365d"}),
+    ("cut sick call-outs in half over the next year", {"ops_callouts_half_365d"}),
+    ("hire one more sterile processing tech this quarter", {"ops_sterile_plus1_90d"}),
+    ("we lose a sterile processing tech, impact over a year?", {"ops_sterile_minus1_365d"}),
+    # Sizes the operations catalog does not have are offered, not run
+    ("book 4 more cases a day this quarter", ("offer", {"ops_volume_plus2_90d"})),
+    ("hire 5 sterile techs next quarter", ("offer", {"ops_sterile_plus2_90d"})),
     # Must not match
+    ("open a fifth operating room", None),
+    ("extend clinic hours to 8pm", None),
+    ("what if we switch EHR vendors?", None),
     ("what if we fire Dr. Patel?", None),
-    ("what happens if we cut nursing staff by 10%?", None),
     ("why is OR-1 running late?", None),
     ("add two more anesthesiologists", None),
     ("what's the weather in Provo tomorrow?", None),

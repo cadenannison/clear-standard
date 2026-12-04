@@ -33,6 +33,16 @@ KNOWN_OVERRIDES = {
     "target_waste_rate",
     "vending_machine_mode",
     "sterility_breach_prob",
+    "key_employee_change",
+    "rn_circulator_count_delta",
+    # operations levers
+    "cancel_rate_scale",
+    "daily_cases_delta",
+    "turnover_delta_min",
+    "start_delay_scale",
+    "close_room",
+    "callout_scale",
+    "sterile_tech_delta",
 }
 live_only = pytest.mark.skipif(
     not live_engine.DEFAULT_BINARY.is_file(), reason="live engine not built; run `make engine`"
@@ -90,7 +100,7 @@ def ask(**body) -> AskResponse:
 # --- Catalog --------------------------------------------------------------------------------
 
 
-def test_catalog_has_about_fifty_unique_presets():
+def test_catalog_has_unique_preset_ids():
     ids = [p.experiment_id for p in all_presets()]
     assert len(ids) == len(set(ids)) >= 50
     assert ids[:5] == BASE_IDS
@@ -260,6 +270,40 @@ def test_large_size_gap_and_other_par_level_are_offered_not_run():
     assert not fit("cv_waste_3pct_365d", asked_amount=4.5).run
     assert not fit("or3_par6_90d", asked_amount=7).run
     assert fit("cv_waste_3pct_365d", asked_amount=3.5).run
+
+
+def test_cuts_are_signed_and_match_only_cuts():
+    result = fit("cut_rn_10pct_90d", asked_amount=-10)
+    assert result == designer.Fit(True)
+    result = fit("cut_rn_10pct_90d", asked_amount=-12)
+    assert result.run and "12% fewer nurses" in result.note and "10% fewer nurses" in result.note
+    offer = fit("add_staff_10pct", asked_amount=-10)
+    assert not offer.run
+    assert "10% fewer nurses" in offer.note and "10% more nurses" in offer.note
+
+
+def test_headcounts_must_match_exactly():
+    assert fit("rn_plus2_90d", asked_amount=2) == designer.Fit(True)
+    assert not fit("rn_plus2_90d", asked_amount=3).run
+    assert fit("rn_minus1_90d", asked_amount=-1).run
+    assert not fit("ops_sterile_plus1_90d", asked_amount=2).run
+
+
+def test_operations_percent_changes_and_minutes():
+    assert fit("ops_cancel_half_90d", asked_amount=-50) == designer.Fit(True)
+    near = fit("ops_cancel_half_90d", asked_amount=-45)
+    assert near.run and "cut by 45%" in near.note and "cut by 50%" in near.note
+    assert not fit("ops_cancel_half_90d", asked_amount=-25).run
+    assert fit("ops_cancel_zero_90d", asked_amount=-100).run
+    assert fit("ops_turnover_minus5_90d", asked_amount=-5) == designer.Fit(True)
+    slower = fit("ops_turnover_minus5_90d", asked_amount=5)
+    assert not slower.run and "5 min slower turnover" in slower.note
+
+
+def test_route_keeps_a_negative_amount(monkeypatch):
+    use_answer(monkeypatch, experiment_id="cut_rn_10pct_90d", asked_amount=-10)
+    route = designer.route("cut nurses by 10%", presets_for_mode("live"))
+    assert route.experiment_id == "cut_rn_10pct_90d" and route.asked_amount == -10
 
 
 def test_camera_mismatch_is_called_out():

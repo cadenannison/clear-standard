@@ -133,7 +133,13 @@ def _run(spec: ExperimentSpec) -> EvidencePacket:
 
 @app.post("/api/simulate", response_model=EvidencePacket)
 def simulate(request: SimulateRequest) -> EvidencePacket:
-    scenario = next(s for s in _load_scenarios() if s["scenario_id"] == request.scenario_id)
+    scenario = next((s for s in _load_scenarios() if s["scenario_id"] == request.scenario_id), None)
+    if scenario is None:
+        # "operations" has no base question; its experiments run through POST /api/ask.
+        raise HTTPException(
+            status_code=404,
+            detail=f"{request.scenario_id!r} has no base scenario; use POST /api/ask.",
+        )
     mode = _mode()
     return _run(
         ExperimentSpec(

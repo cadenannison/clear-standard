@@ -52,6 +52,13 @@ METRIC_CATALOG: dict[str, tuple[str, bool]] = {
     "regulatory_shutdown_prob_pct": ("Regulatory shutdown probability", False),
     "malpractice_exposure_usd": ("Malpractice exposure", False),
     "sterility_breach_prob_pct": ("Sterility breach probability", False),
+    # Operations experiments (live only)
+    "cancellation_rate_pct": ("Same-day cancellation rate", False),
+    "avg_start_delay_min": ("Avg case start delay", False),
+    "room_overtime_cost_usd": ("OR overtime cost (quarter)", False),
+    "staff_cost_usd": ("RN payroll + backfill (quarter)", False),
+    "instrument_wait_per_case_min": ("Instrument wait per case", False),
+    "net_ops_impact_usd": ("Net financial impact (quarter)", True),
 }
 
 PRIMARY_METRIC: dict[ScenarioId, str] = {
@@ -60,6 +67,7 @@ PRIMARY_METRIC: dict[ScenarioId, str] = {
     "add_staff_10pct": "cases_per_day",
     "cv_supply_savings": "supply_waste_cost_usd",
     "vending_machine": "quarterly_revenue_usd",
+    "operations": "quarterly_cases",
 }
 
 # Live "net" metrics have a zero baseline, which cannot anchor a chart, so live runs chart a
@@ -75,6 +83,19 @@ LIVE_PRIMARY_METRIC: dict[tuple[ScenarioId, bool], str] = {
     ("cv_supply_savings", False): "supply_waste_cost_usd",
     ("vending_machine", True): "quarterly_revenue_usd",
     ("vending_machine", False): "quarterly_revenue_usd",
+    ("operations", True): "quarterly_cases",
+    ("operations", False): "quarterly_cases",
+}
+
+# Operations experiments chart the metric their lever acts on first (it has a real baseline).
+_OPERATIONS_CHART: dict[str, str] = {
+    "cancel_rate_scale": "cancellation_rate_pct",
+    "daily_cases_delta": "quarterly_cases",
+    "turnover_delta_min": "turnover_min",
+    "start_delay_scale": "avg_start_delay_min",
+    "close_room": "quarterly_cases",
+    "callout_scale": "staff_cost_usd",
+    "sterile_tech_delta": "instrument_wait_per_case_min",
 }
 
 # Live metrics that mean something narrower than their catalog label.
@@ -105,8 +126,23 @@ def _period(days: int) -> tuple[str, str, str]:
     return _PERIODS.get(days, (f"{days} days", f"{days}-day", f"{days} days"))
 
 
-def _rn_pct(overrides: dict | None) -> int:
-    return round(100 * float((overrides or {}).get("rn_circulator_pct_delta", 0.1)))
+def _rn_change(overrides: dict | None) -> tuple[str, str]:
+    """(short label, phrase) for the experiment's RN change: ("+10% RNs", "10% more RNs")."""
+    overrides = overrides or {}
+    if "rn_circulator_count_delta" in overrides:
+        count = int(overrides["rn_circulator_count_delta"])
+        word = "more" if count > 0 else "fewer"
+        noun = "RN" if abs(count) == 1 else "RNs"
+        return f"{count:+d} {noun}", f"{abs(count)} {word} {noun}"
+    pct = round(100 * float(overrides.get("rn_circulator_pct_delta", 0.1)))
+    return f"{pct:+d}% RNs", f"{abs(pct)}% {'more' if pct > 0 else 'fewer'} RNs"
+
+
+def _rn_added(overrides: dict | None) -> bool:
+    overrides = overrides or {}
+    if "rn_circulator_count_delta" in overrides:
+        return int(overrides["rn_circulator_count_delta"]) > 0
+    return float(overrides.get("rn_circulator_pct_delta", 0.1)) > 0
 
 
 # Changes smaller than this share of the baseline read as noise.
@@ -175,7 +211,7 @@ def _label(key: str, res: SimulationResult, overrides: dict | None = None) -> st
     span = _period(res.horizon_days)[0]
     if res.horizon_days != 90 and key in _LIVE_PERIOD_LABELS:
         label = _LIVE_PERIOD_LABELS[key].format(span=span)
-    label = label.replace("(+10% RNs)", f"(+{_rn_pct(overrides)}% RNs)")
+    label = label.replace("(+10% RNs)", f"({_rn_change(overrides)[0]})")
     return re.sub(r"\((quarter|18 months)\)", f"({span})", label)
 
 
@@ -202,11 +238,17 @@ def _delta_cards(res: SimulationResult, overrides: dict | None = None) -> list[D
     return cards
 
 
-def _chart_key(res: SimulationResult) -> str | None:
+def _operations_lever(overrides: dict | None) -> str | None:
+    return next((k for k in _OPERATIONS_CHART if k in (overrides or {})), None)
+
+
+def _chart_key(res: SimulationResult, overrides: dict | None = None) -> str | None:
     shared = [k for k in res.baseline_metrics if k in res.scenario_metrics]
     preferred = PRIMARY_METRIC[res.scenario_id]
     if res.engine_mode == "live":
-        for key in (LIVE_PRIMARY_METRIC[(res.scenario_id, res.include_cv_telemetry)], preferred):
+        live = LIVE_PRIMARY_METRIC[(res.scenario_id, res.include_cv_telemetry)]
+        lever = _operations_lever(overrides) if res.scenario_id == "operations" else None
+        for key in (_OPERATIONS_CHART[lever] if lever else live, live, preferred):
             if key in shared and res.baseline_metrics[key].p50 != 0:
                 return key
     elif preferred in shared:
@@ -215,7 +257,7 @@ def _chart_key(res: SimulationResult) -> str | None:
 
 
 def _chart(res: SimulationResult, overrides: dict | None = None) -> tuple[str, list[ChartPoint]]:
-    key = _chart_key(res)
+    key = _chart_key(res, overrides)
     if key is None or res.baseline_metrics[key].p50 == 0:
         return "No comparable distribution available", []
     base, new = res.baseline_metrics[key], res.scenario_metrics[key]
@@ -389,8 +431,8 @@ class _Live(_Values):
         self.overrides = overrides or {}
 
     def rn_more(self) -> str:
-        """ "10% more RNs", with the experiment's own uplift."""
-        return f"{_rn_pct(self.overrides)}% more RNs"
+        """ "10% more RNs", "2 fewer RNs": the experiment's own staffing change."""
+        return _rn_change(self.overrides)[1]
 
     def periodic(self) -> str:
         """ "quarterly", "annual", ... for the experiment's horizon."""
@@ -448,6 +490,17 @@ class _Live(_Values):
         return _period(self.res.horizon_days)[2]
 
 
+def _par_target(res: SimulationResult) -> str | None:
+    """The par level the engine ran, from its intervention note."""
+    return next(
+        (m[1] for note in res.raw_notes if (m := re.search(r"par level to (\d+)", note))), None
+    )
+
+
+def _par_lowered(res: SimulationResult) -> bool:
+    return any(note.startswith("Intervention: lower") for note in res.raw_notes)
+
+
 def _live_or3_on(v: _Live) -> Narrative:
     trend, share = v.trend("avg_delay_min"), v.share("avg_delay_min")
     runs = f"Cameras time mid-case supply runs: the average {v.moves('supply_run_min')}."
@@ -457,17 +510,30 @@ def _live_or3_on(v: _Live) -> Narrative:
         if v.trend(on_time) == "flat"
         else f"go from {v.base(on_time)} to {v.new(on_time)}"
     )
+    lowered = _par_lowered(v.res)
     detail = (
-        f"With the higher par level, the SKU-007 stockout rate "
+        f"With the {'lower' if lowered else 'higher'} par level, the SKU-007 stockout rate "
         f"{v.moves('sku007_stockout_rate_pct')}, average OR-3 afternoon Ortho delay "
         f"{v.moves('avg_delay_min')}, on-time starts {starts}, and overtime cost "
         f"{v.moves('overtime_cost_usd')}. {_PRICING_NOTE}"
     )
     summary = f"{runs} {detail}"
-    par = next(
-        (m[1] for note in v.res.raw_notes if (m := re.search(r"par level to (\d+)", note))), None
-    )
+    par = _par_target(v.res)
     target = f" to {par}" if par else ""
+    if lowered:
+        if trend == "up" and share >= _NEUTRAL_THRESHOLD:
+            return (
+                f"Cutting the SKU-007 par level{target} makes OR-3 later: delay "
+                f"{v.moves('avg_delay_min')}",
+                summary,
+                "Keep the OR-3 SKU-007 par level where it is; the inventory saved costs room time.",
+            )
+        return (
+            f"Cutting the SKU-007 par level{target} barely changes OR-3 delay: it "
+            f"{v.moves('avg_delay_min')}",
+            summary,
+            "A lower par level looks safe for delay on this run; check stockouts before cutting.",
+        )
     if trend == "down" and share >= _NEUTRAL_THRESHOLD:
         role = "drives" if share >= _DRIVER_SHARE else "contributes to"
         return (
@@ -493,7 +559,8 @@ def _live_or3_off(v: _Live) -> Narrative:
     delay, on_time, overtime = "avg_delay_min", "on_time_start_pct", "overtime_cost_usd"
     stockout = (
         f"In the ERP inventory count, the SKU-007 stockout rate "
-        f"{v.moves('sku007_stockout_rate_pct')} with the higher par level; that is inventory "
+        f"{v.moves('sku007_stockout_rate_pct')} with the "
+        f"{'lower' if _par_lowered(v.res) else 'higher'} par level; that is inventory "
         f"arithmetic, not an observed effect on cases."
     )
     if all(v.trend(key) == "flat" for key in (delay, on_time, overtime)):
@@ -504,8 +571,12 @@ def _live_or3_off(v: _Live) -> Narrative:
             f"Without cameras, the effect of the par change on delay, on-time starts and "
             f"overtime is not modelled: the recorded values are replayed, so delay holds at "
             f"{v.base(delay)}, on-time starts at {v.base(on_time)} and overtime cost at "
-            f"{v.base(overtime)}. That is a modelling assumption, not evidence that a higher "
-            f"par level would not help."
+            f"{v.base(overtime)}. That is a modelling assumption, not evidence that a "
+            + (
+                "lower par level would not hurt."
+                if _par_lowered(v.res)
+                else "higher par level would not help."
+            )
         )
     else:
         headline = f"Back-office data cannot link OR-3 stockouts to delay, which {v.moves(delay)}"
@@ -517,12 +588,42 @@ def _live_or3_off(v: _Live) -> Narrative:
     return (
         headline,
         f"{stockout} {effect} {_PRICING_NOTE}",
-        "Enable OR camera telemetry to find the cause of the delay before spending on a fix.",
+        "Enable OR camera telemetry to see what a lower par level does to delay before cutting it."
+        if _par_lowered(v.res)
+        else "Enable OR camera telemetry to find the cause of the delay before spending on a fix.",
     )
+
+
+# key_employee_change -> (the change, "With ..." opener, recommendation if it loses money,
+# recommendation if it gains). "leave" keeps the original wording in _live_sarah_on.
+_SARAH_CHANGES: dict[str, tuple[str, str, str, str]] = {
+    "replace": (
+        "replacing Sarah Chen with a new RN",
+        "With a new RN in Sarah Chen's place",
+        "A replacement does not recover what Sarah Chen brings; cross-train RNs on her float "
+        "coverage before she leaves.",
+        "A replacement recovers the cost on this run; confirm who takes on her float assists.",
+    ),
+    "half_shifts": (
+        "Sarah Chen going part-time",
+        "With Sarah Chen on half her shifts",
+        "Keep Sarah Chen on her current shifts; fewer shifts cost more in room time than they "
+        "save.",
+        "Part-time shows a net gain; confirm who covers her float assists on her days off.",
+    ),
+    "all_shifts": (
+        "Sarah Chen working every shift",
+        "With Sarah Chen on every shift",
+        "More shifts for Sarah Chen do not pay off on this run; keep her current schedule.",
+        "More shifts for Sarah Chen show a net gain; check the schedule is sustainable before "
+        "acting.",
+    ),
+}
 
 
 def _live_sarah_on(v: _Live) -> Narrative:
     key = "net_quarterly_impact_usd"
+    change = str(v.overrides.get("key_employee_change", "leave"))
     sign = v.sign(key)
     saved = v.res.baseline_metrics["rn_payroll_usd"].mean - v.mean("rn_payroll_usd")
     other = v.mean(key) - saved  # backfill and room time: net impact beyond payroll
@@ -539,27 +640,30 @@ def _live_sarah_on(v: _Live) -> Narrative:
     else:
         verdict = "the change breaks even"
     effect = "take back" if other < 0 else "add"
+    what, opener, if_loss, if_gain = _SARAH_CHANGES.get(
+        change, ("letting Sarah Chen go", "Without Sarah Chen", "", "")
+    )
     summary = (
-        f"Without Sarah Chen, average room turnover {v.moves('turnover_min')}. RN payroll "
+        f"{opener}, average room turnover {v.moves('turnover_min')}. RN payroll "
         f"{v.moves('rn_payroll_usd')}, while backfill and changes in room time {effect} "
         f"{_usd(abs(other))}, for a net {v.periodic()} impact of {v.new(key)}. "
         f"{v.periodic().capitalize()} case volume {v.moves('quarterly_cases')}. "
         f"{_PRICING_NOTE}{v.range_note(key)}"
     )
     if sign < 0:
-        recommendation = (
+        recommendation = if_loss or (
             "Keep Sarah Chen's float coverage in place; cross-train other RNs on it before any "
             "staffing change."
         )
     elif sign > 0:
-        recommendation = (
+        recommendation = if_gain or (
             "The model shows a net gain; confirm who would cover Sarah Chen's float assists "
             "before acting."
         )
     else:
         recommendation = "There is no financial case for the change; keep the current coverage."
     return (
-        f"Net {v.periodic()} impact of letting Sarah Chen go: {v.new(key)}, as {verdict}",
+        f"Net {v.periodic()} impact of {what}: {v.new(key)}, as {verdict}",
         summary,
         recommendation,
     )
@@ -578,16 +682,65 @@ def _live_sarah_off(v: _Live) -> Narrative:
         f"coverage is invisible in back-office data, so whatever this nurse contributes across "
         f"rooms is missing from the figure.{v.range_note(key)}"
     )
+    change = str(v.overrides.get("key_employee_change", "leave"))
+    what = f" of {_SARAH_CHANGES[change][0]}" if change in _SARAH_CHANGES else ""
     return (
-        f"Net {v.periodic()} impact: {v.new(key)} {looks}, but float coverage is invisible",
+        f"Net {v.periodic()} impact{what}: {v.new(key)} {looks}, but float coverage is invisible",
         summary,
         "Do not act on this estimate alone; enable OR camera telemetry to measure float "
         "coverage first.",
     )
 
 
+def _live_staff_change(v: _Live) -> Narrative:
+    """An RN change run without the sterile tech comparison (cuts, and losing nurses)."""
+    key = "net_margin_impact_usd"
+    added = _rn_added(v.overrides)
+    summary = f"With {v.rn_more()}, net margin impact is {v.new(key)} and cases per day " + (
+        f"{v.moves('cases_per_day')}."
+    )
+    if "instrument_wait_min" in v.res.scenario_metrics:
+        summary += f" Instrument wait {v.moves('instrument_wait_min')}."
+    summary += (
+        " Booked case volume is the same in both arms, so the change shows up in payroll, "
+        f"backfill on short-staffed days and room time. {_PRICING_NOTE}{v.range_note(key)}"
+    )
+    if not v.res.include_cv_telemetry:
+        summary += " Back-office records do not show what limits the day."
+    if not added:
+        summary += (
+            " In this model staffing does not change how cases run, so it cannot show what "
+            "running leaner does to safety, delays or burnout."
+        )
+    sign = v.sign(key)
+    if sign > 0 and not added:
+        recommendation = (
+            "Do not cut on this evidence alone: the saving is payroll the model can see, and "
+            "it cannot see the risks of running leaner."
+        )
+    elif sign > 0 and v.material_gain(key) and not v.unsettled(key):
+        recommendation = f"{_sentence(v.rn_more())} shows a net margin gain; pilot it first."
+    elif sign > 0:
+        recommendation = (
+            "The gain is small or its range spans zero; do not change staffing on this evidence."
+        )
+    else:
+        recommendation = (
+            f"Do not move to {v.rn_more()}: it lowers net margin."
+            if not added
+            else "Do not add RNs on this evidence: it lowers net margin."
+        )
+    return (
+        f"Net margin of {v.rn_more()}: {v.new(key)} ({_looks(v, key)})",
+        summary,
+        recommendation,
+    )
+
+
 def _live_staff_on(v: _Live) -> Narrative:
     rn, tech = "net_margin_impact_usd", "sterile_alt_net_margin_impact_usd"
+    if tech not in v.res.scenario_metrics:
+        return _live_staff_change(v)
     wait = "sterile_alt_instrument_wait_min"
     rn_verb = {1: "gain", -1: "lose", 0: "break even on"}[v.sign(rn)]
     rn_text = (
@@ -639,6 +792,8 @@ def _live_staff_on(v: _Live) -> Narrative:
 
 def _live_staff_off(v: _Live) -> Narrative:
     key = "net_margin_impact_usd"
+    if not _rn_added(v.overrides):
+        return _live_staff_change(v)
     cases = v.moves("cases_per_day")
     summary = f"With {v.rn_more()}, net margin impact is {v.new(key)} and cases per day {cases}."
     if v.trend("cases_per_day") == "flat":
@@ -770,7 +925,85 @@ def _live_vending(v: _Live) -> Narrative:
     )
 
 
+def _sentence(text: str) -> str:
+    """Capitalize only the first letter ("2 more RNs" stays, "fewer RNs" -> "Fewer RNs")."""
+    return text[:1].upper() + text[1:]
+
+
+def _looks(v: "_Live", key: str) -> str:
+    """ "a gain", "a loss", or "negligible" for an impact below the materiality threshold."""
+    if abs(v.mean(key)) < _MATERIAL_USD:
+        return "negligible"
+    return "a gain" if v.sign(key) > 0 else "a loss"
+
+
+def _operations_change(res: SimulationResult) -> str:
+    """The engine's own description of the lever, e.g. "cut same-day cancellations by 50%"."""
+    for note in res.raw_notes:
+        if note.startswith("Lever: "):
+            return note.removeprefix("Lever: ").rstrip(".")
+    raise KeyError("lever note")
+
+
+def _live_operations(v: _Live) -> Narrative:
+    key = "net_ops_impact_usd"
+    change = _operations_change(v.res)
+    lever = _operations_lever(v.overrides)
+    focus = _OPERATIONS_CHART.get(lever or "", "")
+    parts = []
+    if focus and focus in v.res.scenario_metrics and focus != "quarterly_cases":
+        name = re.sub(r" \(.*\)$", "", _label(focus, v.res, v.overrides))
+        parts.append(f"{name} {v.moves(focus)}.")
+    parts.append(
+        f"The {v.periodic()} case count {v.moves('quarterly_cases')}, revenue "
+        f"{v.moves('quarterly_revenue_usd')} and OR overtime cost "
+        f"{v.moves('room_overtime_cost_usd')}, for a net {v.periodic()} financial impact of "
+        f"{v.new(key)}."
+    )
+    parts.append(f"{_PRICING_NOTE}{v.range_note(key)}")
+    if v.trend("quarterly_cases") != "flat":
+        parts.append(
+            "Per-case costs (supplies, implants, anesthesia) are not in the data, so this "
+            "overstates the margin effect of gaining or losing cases."
+        )
+    blind = lever == "sterile_tech_delta" and not v.res.include_cv_telemetry
+    if blind:
+        parts.append(
+            "Back-office data does not show instrument waits, so only the techs' wages count here."
+        )
+    if lever == "daily_cases_delta" and int(v.overrides[lever]) > 0:
+        parts.append("This assumes the extra cases can be booked.")
+    if lever == "close_room":
+        parts.append("Cases the other rooms cannot fit are lost, not rebooked.")
+    summary = " ".join(parts)
+
+    sign = v.sign(key)
+    if blind:
+        recommendation = (
+            "Enable OR camera telemetry to measure instrument waits before deciding on sterile "
+            "processing staffing."
+        )
+    elif sign > 0 and v.material_gain(key) and not v.unsettled(key):
+        recommendation = f"The model favours the change; pilot it ({change}) before committing."
+    elif sign > 0:
+        recommendation = (
+            "The gain is small or its range spans zero; do not act on this evidence alone."
+        )
+    elif sign < 0:
+        recommendation = f"Do not {change} on this evidence: it loses money on this run."
+    else:
+        recommendation = "There is no financial case for the change on this run."
+    looks = _looks(v, key)
+    return (
+        f"Net {v.periodic()} impact if we {change}: {v.new(key)} ({looks})",
+        summary,
+        recommendation,
+    )
+
+
 _LIVE_NARRATIVES: dict[tuple[ScenarioId, bool], Callable[[_Live], Narrative]] = {
+    ("operations", True): _live_operations,
+    ("operations", False): _live_operations,
     ("or3_bottleneck", True): _live_or3_on,
     ("or3_bottleneck", False): _live_or3_off,
     ("fire_sarah", True): _live_sarah_on,
@@ -793,7 +1026,7 @@ def _findings(res: SimulationResult) -> list[BottleneckFinding]:
 
 def _generic_narrative(res: SimulationResult, overrides: dict | None = None) -> Narrative:
     """Fallback for results missing the metrics a narrative needs; claims only what is there."""
-    key = _chart_key(res)
+    key = _chart_key(res, overrides)
     if key is None:
         headline = "Simulation completed without comparable metrics"
     else:

@@ -11,6 +11,8 @@ back to the suggestion chips (the web UI also keeps its own strict keyword route
 import json
 import logging
 import os
+import re
+from collections.abc import Callable
 from dataclasses import dataclass, field
 
 import anthropic
@@ -38,19 +40,29 @@ whether that is close enough to run.
 Report what the question itself asked for, not what the chosen experiment uses:
 - `asked_horizon_days`: the time span the question names, in days (a month is 30, a quarter \
 90, half a year 180, a year 365). Use 0 when the question names no time span.
-- `asked_amount`: the size the question names for the change: the percentage of nurses added \
-(15 for 15%), the target opened-but-unused waste percentage (3 for 3%), or the OR-3 tray par \
-level (5). Use 0 when the question names no size.
+- `asked_amount`: the size the question names for the change, signed: increases positive, \
+cuts and decreases negative. Nurses by percentage: 15 for "15% more", -10 for "cut 10%". Nurses, \
+sterile processing techs or booked cases per day by count: 2 for "hire 2 nurses", -1 for "lose \
+a tech" or "one fewer case a day". Cancellations, case start lateness or staff call-outs: the \
+percent change, so -50 for "halve", -25 for "cut by a quarter", -100 for "eliminate", 50 for \
+"rise 50%". Room turnover: the change in minutes, -5 for "5 minutes faster". The OR-3 tray par \
+level: the level itself (5). The opened-but-unused waste target: the percentage (3 for 3%). Use \
+0 when the question names no size.
 - `cameras`: "off" when the question asks what back-office data alone shows or says without \
 cameras; "on" when it explicitly asks for camera data; otherwise "unspecified".
 
+Besides the five demo stories, the catalog has an operations family: same-day cancellations, \
+booked cases per day, room turnover, case start lateness, closing one OR, staff call-outs and \
+sterile processing techs. Sarah Chen (EMP-014) is one named nurse; a question about an unnamed \
+nurse, or nurses in general, is about RN headcount, not about her.
+
 Choose "none" when no experiment answers the question: a different person, role, room or \
-service line; a cut where the catalog only has increases; a cause or intervention the catalog \
-does not model; or a question that is not about this clinic. A wrong experiment is worse than \
-none, because people will read its numbers as the answer. With "none", write `reply` as one or \
-two plain sentences saying what the twin can answer instead, and list up to three related \
-experiment ids in `suggestions`. When an experiment is chosen, `suggestions` may list up to \
-three related follow-ups, and `reply` stays empty.
+service line; the opposite direction of change (a cut for an increase, slower for faster); a \
+cause or intervention the catalog does not model; or a question that is not about this clinic. \
+A wrong experiment is worse than none, because people will read its numbers as the answer. \
+With "none", write `reply` as one or two plain sentences saying what the twin can answer \
+instead, and list up to three related experiment ids in `suggestions`. When an experiment is \
+chosen, `suggestions` may list up to three related follow-ups, and `reply` stays empty.
 
 Whether OR camera telemetry is on is a separate switch in the interface. Ignore mentions of \
 cameras when choosing, except where the catalog entry itself is about cameras; only report them \
@@ -67,7 +79,7 @@ class Route:
     message: str = ""
     suggestions: list[str] = field(default_factory=list)
     asked_horizon_days: int = 0  # 0: the question named no period
-    asked_amount: float = 0.0  # 0: the question named no size
+    asked_amount: float = 0.0  # signed (cuts negative); 0: the question named no size
     cameras: str = "unspecified"  # what the question says about cameras: on, off, unspecified
 
 
@@ -148,7 +160,7 @@ def route(question: str, presets: list[ExperimentPreset]) -> Route:
     suggestions = [s for s in picked if s in known and s != chosen][:MAX_SUGGESTIONS]
     asked = {
         "asked_horizon_days": max(0, int(data.get("asked_horizon_days") or 0)),
-        "asked_amount": max(0.0, float(data.get("asked_amount") or 0)),
+        "asked_amount": float(data.get("asked_amount") or 0),  # signed: cuts are negative
         "cameras": data.get("cameras") if data.get("cameras") in ("on", "off") else "unspecified",
     }
     if chosen in known:
@@ -160,15 +172,64 @@ def route(question: str, presets: list[ExperimentPreset]) -> Route:
 # --- How far a preset may be from the question and still run --------------------------------
 # A different period changes every total (dollars scale with it), so any real period gap is
 # only offered. A size gap runs only when it is under half the catalog's step (so the preset is
-# the nearest one by a clear margin); a par level must match exactly.
+# the nearest one by a clear margin); counts and the par level must match exactly.
 
 _PERIOD_TOLERANCE = 0.10  # "half a year" (182 days) still matches the 180-day preset
-# scenario -> (override key, scale to the asked unit, tolerance, phrase)
-_SIZE_KNOBS: dict[str, tuple[str, float, float, str]] = {
-    "add_staff_10pct": ("rn_circulator_pct_delta", 100.0, 2.5, "{:g}% more nurses"),
-    "cv_supply_savings": ("target_waste_rate", 100.0, 1.0, "a {:g}% waste target"),
-    "or3_bottleneck": ("or3_sku007_par_level", 1.0, 0.0, "a tray par level of {:g}"),
+
+
+def _signed(more: str, fewer: str, unit: str = ""):
+    """Phrase a signed amount, e.g. -10 -> "10% fewer nurses"."""
+
+    def phrase(amount: float) -> str:
+        words = more if amount > 0 else fewer
+        if abs(amount) == 1 and not unit:  # "1 more nurse", "1 fewer case a day"
+            words = re.sub(r"(nurse|tech|case)s\b", r"\1", words)
+        return f"{abs(amount):g}{unit} {words}"
+
+    return phrase
+
+
+def _change(what: str):
+    """Phrase a signed percent change: -50 -> "cancellations cut by 50%"."""
+
+    def phrase(amount: float) -> str:
+        return f"{what} {'raised' if amount > 0 else 'cut'} by {abs(amount):g}%"
+
+    return phrase
+
+
+@dataclass(frozen=True)
+class _Knob:
+    to_asked: Callable[[float], float]  # preset override value -> the unit the question uses
+    tolerance: float  # largest gap that still runs the preset (0: must match exactly)
+    phrase: Callable[[float], str]  # an amount in the question's unit, as words
+
+
+def _percent_change(scale: float) -> float:
+    return (scale - 1.0) * 100.0
+
+
+# override key -> knob, in lookup order: the first key a preset carries is its size.
+_SIZE_KNOBS: dict[str, _Knob] = {
+    "rn_circulator_count_delta": _Knob(float, 0.0, _signed("more nurses", "fewer nurses")),
+    "rn_circulator_pct_delta": _Knob(
+        lambda v: v * 100.0, 2.5, _signed("more nurses", "fewer nurses", "%")
+    ),
+    "target_waste_rate": _Knob(lambda v: v * 100.0, 1.0, lambda a: f"a {a:g}% waste target"),
+    "or3_sku007_par_level": _Knob(float, 0.0, lambda a: f"a tray par level of {a:g}"),
+    "cancel_rate_scale": _Knob(_percent_change, 10.0, _change("same-day cancellations")),
+    "start_delay_scale": _Knob(_percent_change, 10.0, _change("case start lateness")),
+    "callout_scale": _Knob(_percent_change, 10.0, _change("staff call-outs")),
+    "daily_cases_delta": _Knob(float, 0.0, _signed("more cases a day", "fewer cases a day")),
+    "turnover_delta_min": _Knob(
+        float, 1.0, _signed("min slower turnover", "min faster turnover", "")
+    ),
+    "sterile_tech_delta": _Knob(float, 0.0, _signed("more sterile techs", "fewer sterile techs")),
 }
+
+
+def _knob(preset: ExperimentPreset) -> tuple[str, _Knob] | None:
+    return next(((k, knob) for k, knob in _SIZE_KNOBS.items() if k in preset.overrides), None)
 
 
 @dataclass
@@ -191,17 +252,18 @@ def assess(preset: ExperimentPreset, route: Route, cameras_on: bool) -> Fit:
     if asked_days and abs(asked_days - days) > _PERIOD_TOLERANCE * days:
         gaps.append(f"you asked about {_months(asked_days)}; it covers {_months(days)}")
 
-    knob = _SIZE_KNOBS.get(preset.scenario_id)
-    if knob and route.asked_amount and knob[0] in preset.overrides:
-        key, scale, tolerance, phrase = knob
-        value = float(preset.overrides[key]) * scale
-        diff = abs(route.asked_amount - value)
-        if diff > tolerance + 1e-9:
-            gaps.append(f"you asked about {phrase.format(route.asked_amount)}; it uses {value:g}")
+    found = _knob(preset)
+    if found and route.asked_amount:
+        key, knob = found
+        value = round(knob.to_asked(float(preset.overrides[key])), 6)
+        asked = route.asked_amount
+        diff = abs(asked - value)
+        if diff > knob.tolerance + 1e-9:
+            gaps.append(f"you asked about {knob.phrase(asked)}; it uses {knob.phrase(value)}")
         elif diff > 1e-9:
             small.append(
-                f"You asked about {phrase.format(route.asked_amount)}; this ran the nearest "
-                f"prepared experiment, {phrase.format(value)}."
+                f"You asked about {knob.phrase(asked)}; this ran the nearest prepared "
+                f"experiment, {knob.phrase(value)}."
             )
 
     camera_note = ""
