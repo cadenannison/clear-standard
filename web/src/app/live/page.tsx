@@ -8,6 +8,14 @@ import { useRouter } from "next/navigation";
 import { Floorplan } from "@/components/Floorplan";
 import { HOSPITAL, liveState, type OrRoom } from "@/lib/live";
 
+// One-click scenarios (each routes to a twin experiment).
+const EXAMPLES = [
+  "What if we add 10% more OR nurses?",
+  "What happens if Sarah Chen leaves?",
+  "What if cameras tune supply reorder levels?",
+  "What if we put a vending machine in the lobby?",
+];
+
 export default function Live() {
   const router = useRouter();
   const [t, setT] = useState(0);
@@ -27,6 +35,7 @@ export default function Live() {
     const q = question.trim();
     router.push(q ? `/twin/?ask=${encodeURIComponent(q)}` : "/twin/");
   };
+  const runExample = (q: string) => router.push(`/twin/?ask=${encodeURIComponent(q)}`);
 
   return (
     <div className="live">
@@ -55,6 +64,24 @@ export default function Live() {
             </div>
           </div>
           <Floorplan state={s} selected={selected} onSelect={setSelected} onOpenTwin={openOr3} />
+
+          {/* The new capability, front and centre under the live view. */}
+          <form className="scenario-bar" onSubmit={askTwin}>
+            <div className="scenario-head">
+              <span className="new-badge">New · Digital twin</span>
+              <h2>Test a new scenario</h2>
+              <p>Try any change on a digital copy of this floor first. The twin runs thousands of simulations and shows what would happen before you touch the real one.</p>
+            </div>
+            <div className="scenario-ask">
+              <input value={question} onChange={(e) => setQuestion(e.target.value)} placeholder="What if we add 10% more OR nurses?" aria-label="Describe a scenario to test" />
+              <button className="btn" type="submit">Run in the twin →</button>
+            </div>
+            <div className="scenario-examples" aria-label="Example scenarios">
+              {EXAMPLES.map((q) => (
+                <button key={q} type="button" className="chip" onClick={() => runExample(q)}>{q}</button>
+              ))}
+            </div>
+          </form>
         </section>
 
         <aside className="live-side">
@@ -97,15 +124,6 @@ export default function Live() {
             </ol>
           </div>
 
-          <form className="twin-cta" onSubmit={askTwin}>
-            <span className="new-badge">New</span>
-            <b>Test a change in the twin</b>
-            <span>Run any what-if on a digital copy of this floor before you change the real one.</span>
-            <div className="twin-ask">
-              <input value={question} onChange={(e) => setQuestion(e.target.value)} placeholder="e.g. What if we add 10% more nurses?" aria-label="Ask the twin" />
-              <button className="btn" type="submit">Ask →</button>
-            </div>
-          </form>
         </aside>
       </div>
     </div>
