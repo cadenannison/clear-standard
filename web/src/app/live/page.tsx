@@ -53,10 +53,12 @@ export default function Live() {
           <Floorplan state={s} selected={selected} onSelect={setSelected} onOpenTwin={openOr3} />
 
           {/* The new capability, front and centre under the live view. */}
-          <Link className="scenario-button" href="/twin/">
-            <span className="new-badge">New · Digital twin</span>
-            <span className="scenario-button-title">Test a new scenario →</span>
-          </Link>
+          <div className="scenario-cta">
+            <Link className="scenario-button" href="/twin/">
+              <span className="new-badge">New</span>
+              Test a new scenario →
+            </Link>
+          </div>
         </section>
 
         <aside className="live-side">
