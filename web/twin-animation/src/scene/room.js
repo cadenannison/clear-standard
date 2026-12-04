@@ -40,30 +40,36 @@ export function buildRoom(mats) {
     addBox(room, w, 0.006, d, mats.floorStripe, x, 0.014, z, { castShadow: false });
   }
 
-  // Back wall (along X at -Z) and left wall (along Z at -X).
+  // Back wall (along X at -Z) and left wall (along Z at -X). Each wall and what hangs
+  // on it share a group, so an explore view can drop a wall that faces the camera.
+  const back = new THREE.Group();
+  back.name = 'wallBack';
+  const left = new THREE.Group();
+  left.name = 'wallLeft';
+  room.add(back, left);
   const backZ = -hz + T / 2;
   const leftX = -hx + T / 2;
-  addBox(room, hx * 2, H, T, mats.wall, 0, H / 2, backZ);
-  addBox(room, T, H, hz * 2 - T, mats.wall, leftX, H / 2, T / 2);
+  addBox(back, hx * 2, H, T, mats.wall, 0, H / 2, backZ);
+  addBox(left, T, H, hz * 2 - T, mats.wall, leftX, H / 2, T / 2);
   // Wall caps read as thickness from 33 degrees.
-  addBox(room, hx * 2, 0.04, T + 0.02, mats.wallTop, 0, H + 0.02, backZ, { castShadow: false });
-  addBox(room, T + 0.02, 0.04, hz * 2 - T, mats.wallTop, leftX, H + 0.02, T / 2, { castShadow: false });
+  addBox(back, hx * 2, 0.04, T + 0.02, mats.wallTop, 0, H + 0.02, backZ, { castShadow: false });
+  addBox(left, T + 0.02, 0.04, hz * 2 - T, mats.wallTop, leftX, H + 0.02, T / 2, { castShadow: false });
 
   // Wainscot, chair rail and skirting on both walls.
   const fz = -hz + T + 0.012;
   const fx = -hx + T + 0.012;
-  addBox(room, hx * 2 - T, 1.0, 0.024, mats.wainscot, T / 2, 0.5, fz, { castShadow: false });
-  addBox(room, 0.024, 1.0, hz * 2 - T, mats.wainscot, fx, 0.5, T / 2, { castShadow: false });
-  addBox(room, hx * 2 - T, 0.05, 0.05, mats.wallTrim, T / 2, 1.02, fz + 0.01, { castShadow: false });
-  addBox(room, 0.05, 0.05, hz * 2 - T, mats.wallTrim, fx + 0.01, 1.02, T / 2, { castShadow: false });
-  addBox(room, hx * 2 - T, 0.12, 0.04, mats.wallTrim, T / 2, 0.06, fz + 0.008, { castShadow: false });
-  addBox(room, 0.04, 0.12, hz * 2 - T, mats.wallTrim, fx + 0.008, 0.06, T / 2, { castShadow: false });
+  addBox(back, hx * 2 - T, 1.0, 0.024, mats.wainscot, T / 2, 0.5, fz, { castShadow: false });
+  addBox(left, 0.024, 1.0, hz * 2 - T, mats.wainscot, fx, 0.5, T / 2, { castShadow: false });
+  addBox(back, hx * 2 - T, 0.05, 0.05, mats.wallTrim, T / 2, 1.02, fz + 0.01, { castShadow: false });
+  addBox(left, 0.05, 0.05, hz * 2 - T, mats.wallTrim, fx + 0.01, 1.02, T / 2, { castShadow: false });
+  addBox(back, hx * 2 - T, 0.12, 0.04, mats.wallTrim, T / 2, 0.06, fz + 0.008, { castShadow: false });
+  addBox(left, 0.04, 0.12, hz * 2 - T, mats.wallTrim, fx + 0.008, 0.06, T / 2, { castShadow: false });
 
-  buildDoor(room, mats, PROPS.door.x, fz);
-  buildCabinet(room, mats, PROPS.cabinet.x, fz);
-  buildGasPanel(room, mats, PROPS.gasPanel.x, fz);
-  buildClock(room, mats, fx, PROPS.clock.z);
-  buildScanner(room, mats, fx);
+  buildDoor(back, mats, PROPS.door.x, fz);
+  buildCabinet(back, mats, PROPS.cabinet.x, fz);
+  buildGasPanel(back, mats, PROPS.gasPanel.x, fz);
+  buildClock(left, mats, fx, PROPS.clock.z);
+  buildScanner(left, mats, fx);
   return room;
 }
 

@@ -10,7 +10,7 @@ import { buildProps } from './scene/props.js';
 import { buildCast } from './scene/cast.js';
 import { createStage } from './scene/stage.js';
 import { createTwin, frontsAt } from './scene/twin.js';
-import { LOOP, PROPS, per, wrap } from './config.js';
+import { LOOP, PROPS, SCENE, per, wrap } from './config.js';
 
 /**
  * Twin Theatre: a surgical team operates while the room is scanned into its
@@ -67,6 +67,7 @@ function draw(T) {
   });
   lampSpot.intensity = 9 + 0.6 * per(2, t);
   const fronts = twin.update(t, scannerLens);
+  cutaway();
   post.render(scene, camera);
   return fronts;
 }
@@ -87,6 +88,28 @@ function resize() {
     onChange: () => { if (frozen != null) draw(frozen); },
   });
   orbit.controls.addEventListener('start', () => { userMoved = true; });
+  if (SPIN) {
+    // Explore pages: gentler drag, momentum after release, and no looking up from under the floor.
+    Object.assign(orbit.controls, { rotateSpeed: 0.55, enableDamping: true, dampingFactor: 0.07, minPolarAngle: 0.2, maxPolarAngle: 1.38 });
+  }
+}
+
+// Explore pages (window.__DIORAMA_SPIN) let you spin the room all the way round, so a
+// back wall can end up between you and the scene: drop it (with what hangs on it) while
+// the camera is on its outer side, like a dollhouse.
+const SPIN = window.__DIORAMA_SPIN === true;
+const wallBack = room.getObjectByName('wallBack');
+const wallLeft = room.getObjectByName('wallLeft');
+const wallMonitor = props.group.getObjectByName('wallMonitor');
+function cutaway() {
+  if (!SPIN) return;
+  const { hx, hz } = SCENE.slab;
+  const showBack = camera.position.z > -hz;
+  const showLeft = camera.position.x > -hx;
+  wallBack.visible = showBack;
+  wallMonitor.visible = showBack;
+  wallLeft.visible = showLeft;
+  for (const tg of twin.tags) if (tg.spec.id === 'camera' && !showLeft) tg.g.visible = false;
 }
 
 const params = new URLSearchParams(location.search);
@@ -101,6 +124,8 @@ window.addEventListener('resize', () => { resize(); if (frozen != null) draw(fro
 draw(frozen ?? 0);
 
 function tick(now) {
+  // Momentum: damped orbit keeps easing after release; its change event redraws a frozen frame.
+  if (SPIN && orbit) orbit.controls.update();
   if (frozen == null) draw((now - origin) / 1000);
   requestAnimationFrame(tick);
 }
