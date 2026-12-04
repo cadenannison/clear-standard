@@ -2,6 +2,13 @@
 
 The [kickoff summary](docs/meetings/2026-12-02-kickoff-summary.md) records the original demo scope and hosting plan.
 
+## 2026-12-03: live demo first pass
+
+- Live narratives take every number and direction from the `SimulationResult`. A net gain under $5,000, or one whose p10 to p90 range spans zero, gets no recommendation to act.
+- The free-text router prefers no answer to a wrong one: a question must use only words its experiment accounts for.
+- Offline fixtures are recorded from the live engine (10,000 runs, seed 42) and labelled as recordings.
+- Caden owns `data_pipeline/`.
+
 ## 2026-12-03
 
 - Run the team demo with `SIM_MODE=mock` while Isaac integrates the live engine. Keep the five scenarios reproducible with seed 42 and support both values of `include_cv_telemetry`.
