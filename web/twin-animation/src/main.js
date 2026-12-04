@@ -5,7 +5,6 @@ import { C } from './core/palette.js';
 import { createCamera, updateCamera, CAMERA } from './scene/camera.js';
 import { createLighting } from './scene/lighting.js';
 import { createDioramaOrbit } from './scene/orbit.js';
-import { TrackballControls } from 'three/addons/controls/TrackballControls.js';
 import { buildRoom } from './scene/room.js';
 import { buildProps } from './scene/props.js';
 import { buildCast } from './scene/cast.js';
@@ -81,7 +80,6 @@ function resize() {
   updateCamera(camera, Math.max(0.3, rect.width / rect.height));
   post.setSize(rect.width, rect.height);
   if (orbit) orbit.dispose();
-  if (SPIN) { orbit = createSpin(); return; }
   // A decorative hero (window.__DIORAMA_STATIC) takes no input, so wheel and
   // touch scrolling over it scroll the page instead of zooming the camera.
   if (window.__DIORAMA_STATIC === true) { orbit = null; return; }
@@ -90,39 +88,10 @@ function resize() {
     onChange: () => { if (frozen != null) draw(frozen); },
   });
   orbit.controls.addEventListener('start', () => { userMoved = true; });
-}
-
-/**
- * Explore pages: trackball spin. Rotates freely in every direction (over the top and
- * underneath, not just round), keeps coasting after release, scroll zooms, R resets.
- * Same surface as createDioramaOrbit: { controls, reset, dispose }.
- */
-function createSpin() {
-  camera.up.set(0, 1, 0); // resize re-solves the hero pose; start upright
-  camera.lookAt(CAMERA.target);
-  const c = new TrackballControls(camera, canvas);
-  c.target.copy(CAMERA.target);
-  Object.assign(c, { rotateSpeed: 3.2, zoomSpeed: 1.0, noPan: true, staticMoving: false, dynamicDampingFactor: 0.1 });
-  c.minDistance = camera.userData.distance * 0.35;
-  c.maxDistance = camera.userData.distance * 1.6;
-  c.handleResize();
-  c.update();
-  const hero = { p: camera.position.clone(), up: camera.up.clone(), t: c.target.clone() };
-  const onChange = () => { if (frozen != null) draw(frozen); };
-  c.addEventListener('change', onChange);
-  c.addEventListener('start', () => { userMoved = true; });
-  function reset() {
-    camera.position.copy(hero.p);
-    camera.up.copy(hero.up);
-    c.target.copy(hero.t);
-    camera.lookAt(hero.t);
-    c.update();
-    onChange();
+  if (SPIN) {
+    // Explore pages: gentler drag, momentum after release, and no looking up from under the floor.
+    Object.assign(orbit.controls, { rotateSpeed: 0.55, enableDamping: true, dampingFactor: 0.07, minPolarAngle: 0.2, maxPolarAngle: 1.38 });
   }
-  const key = (e) => { if (e.key.toLowerCase() === 'r' && (e.target === canvas || e.target === document.body)) reset(); };
-  window.addEventListener('keydown', key);
-  if (canvas.getAttribute('tabindex') === null) canvas.tabIndex = 0;
-  return { controls: c, reset, dispose() { c.removeEventListener('change', onChange); window.removeEventListener('keydown', key); c.dispose(); } };
 }
 
 // Explore pages (window.__DIORAMA_SPIN) let you spin the room all the way round, so a

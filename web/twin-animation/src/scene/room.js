@@ -15,22 +15,18 @@ export function buildRoom(mats) {
   room.name = 'room';
 
   // Slab body and floor.
-  // Floor parts share a group so an explore view can drop them when looking from below.
-  const base = new THREE.Group();
-  base.name = 'floorBase';
-  room.add(base);
-  const slab = addBox(base, hx * 2, thick, hz * 2, mats.slabEdge, 0, -thick / 2, 0, { castShadow: false });
+  const slab = addBox(room, hx * 2, thick, hz * 2, mats.slabEdge, 0, -thick / 2, 0, { castShadow: false });
   slab.name = 'slab';
-  const floor = addBox(base, hx * 2, 0.01, hz * 2, mats.floor, 0, 0.005, 0, { castShadow: false });
+  const floor = addBox(room, hx * 2, 0.01, hz * 2, mats.floor, 0, 0.005, 0, { castShadow: false });
   floor.name = 'floor';
 
   // Tile joints, 0.085 wide so they survive the palette snap.
   const tile = SCENE.tile;
   for (let x = -hx + tile; x < hx - 0.01; x += tile) {
-    addBox(base, SCENE.joint, 0.004, hz * 2, mats.floorJoint, x, 0.011, 0, { castShadow: false });
+    addBox(room, SCENE.joint, 0.004, hz * 2, mats.floorJoint, x, 0.011, 0, { castShadow: false });
   }
   for (let z = -hz + tile; z < hz - 0.01; z += tile) {
-    addBox(base, hx * 2, 0.004, SCENE.joint, mats.floorJoint, 0, 0.012, z, { castShadow: false });
+    addBox(room, hx * 2, 0.004, SCENE.joint, mats.floorJoint, 0, 0.012, z, { castShadow: false });
   }
 
   // Sterile-field floor marking: a mint tape rectangle around the table.
@@ -41,7 +37,7 @@ export function buildRoom(mats) {
     [0.09, zone.d, zone.w / 2, 0],
     [0.09, zone.d, -zone.w / 2, 0],
   ]) {
-    addBox(base, w, 0.006, d, mats.floorStripe, x, 0.014, z, { castShadow: false });
+    addBox(room, w, 0.006, d, mats.floorStripe, x, 0.014, z, { castShadow: false });
   }
 
   // Back wall (along X at -Z) and left wall (along Z at -X). Each wall and what hangs
