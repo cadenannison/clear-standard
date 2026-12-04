@@ -121,7 +121,7 @@ function Twin() {
       setTurns((ts) => [
         ...ts,
         { kind: "user", id: nextId.current++, text: q },
-        { kind: "note", id: nid, text: "The demo twin can’t answer that one. It runs five experiments today: why OR-3 runs late, losing Sarah Chen, adding 10% OR nursing staff, camera-tuned supply reordering, and the lobby vending machine. Try one of the suggested questions." },
+        { kind: "note", id: nid, text: "The twin couldn’t set up an experiment from that question. Try naming the room, team or change you want to test, for example why an OR is running late, a staffing change, or how supplies are reordered." },
       ]);
       return;
     }
@@ -135,7 +135,7 @@ function Twin() {
 
   const lastRun = [...turns].reverse().find((t): t is Extract<Turn, { kind: "run" }> => t.kind === "run" && !!t.packet);
   const status =
-    health == null ? "Connecting…" : health.source === "api" ? `Live API · ${health.sim_mode} engine` : "Offline · recorded results";
+    health == null ? "Connecting…" : health.source === "api" ? "Twin connected" : "Reconnecting · showing saved results";
 
   return (
     <div className="app">
@@ -202,7 +202,7 @@ function Twin() {
         <main className="chat">
           {turns.length === 0 && (
             <div className="empty">
-              <h1>Ask one of five clinic experiments.</h1>
+              <h1>Ask the twin anything.</h1>
               <p>Every answer is backed by thousands of simulation runs of this clinic, not a guess.</p>
             </div>
           )}
