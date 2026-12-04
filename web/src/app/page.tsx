@@ -10,7 +10,7 @@ import { API_BASE, effectiveIterations, getHealth, LIVE_MAX_ITERATIONS, getScena
 import { routeQuestion, SCENARIO_LABEL } from "@/lib/router";
 import { Evidence } from "@/components/Evidence";
 
-const STEPS = ["Querying 5 clinic feeds", "Calibrating twin", "Running {n} simulations", "Verifying evidence receipt"];
+const STEPS = ["Loading calibrated clinic baseline", "Running {n} simulations", "Verifying evidence receipt"];
 const FEEDS = [
   { id: "cv", name: "OR cameras", cv: true },
   { id: "ehr", name: "EHR case log" },
@@ -155,7 +155,7 @@ export default function Home() {
         <main className="chat">
           {turns.length === 0 && (
             <div className="empty">
-              <h1>Ask the twin anything.</h1>
+              <h1>Ask one of five clinic experiments.</h1>
               <p>Every answer is backed by thousands of simulation runs of this clinic, not a guess.</p>
             </div>
           )}

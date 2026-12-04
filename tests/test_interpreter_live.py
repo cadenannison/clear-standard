@@ -80,16 +80,16 @@ LIVE = {
 
 # SHA-256 of each mock packet as produced by main before live narratives were added.
 MOCK_DIGESTS = {
-    "or3_bottleneck.on": "be9d2ac9053fc64b4d3f86ee9e04a1776a942390af00e0cf5f71c3b9d063a682",
-    "or3_bottleneck.off": "1595acffea686ba06b8e932ea0669f4e81750524b3c1e7019efa6254129cec0c",
-    "fire_sarah.on": "f058c5d376f72ea6af7e16230f02aca6cdcf8b211118cdb2119e2194ab42b9a1",
-    "fire_sarah.off": "b29104d6d52e7d760afc379dd54f29a9a9e999418d95e4b3e0984db966b74844",
-    "add_staff_10pct.on": "310a3acea38642dbc3f39075b8c139bd02fcca44232d7337b10b6bf5a92424af",
-    "add_staff_10pct.off": "c89a2e2540aff6f67efbf3f80ea8a6aa0f508ff7e222fc96ea8f42dc71b3f47c",
-    "cv_supply_savings.on": "043f1344374d1532ab42adc5f942a257545e228b6611f08d91edf70717145617",
-    "cv_supply_savings.off": "b8458ac52146f539e02c73f58574bf9d205b35a87a9af647063c6a098ad2f235",
-    "vending_machine.on": "91a5be5d845aa52ade405f247c96dc40a4f7efa5b1e3138ece532e879cafa5dc",
-    "vending_machine.off": "098ad1ec682ee82da4c4af25cea48401d15cc193ace1b6c72edb0576198f0f55",
+    "or3_bottleneck.on": "4b052ede631e5250edb128c0ad56c47b911bdaae943581f344052139f39db772",
+    "or3_bottleneck.off": "c67d532489ce9d0e07b615020769284488c8ccc23c23b7c1cc8cd6a9149c79a9",
+    "fire_sarah.on": "0878e63a9eaded76c350558de19efb0622969cf7949be8350b487d8b03cb5a76",
+    "fire_sarah.off": "c2b3aa94e09daa8e054f43db1174dbfa842b6e052cab7e4c9648209deffef15c",
+    "add_staff_10pct.on": "e79434df97f5d7c6f31c0b24869d1fbb1613b24eda16314f18772fb52da74694",
+    "add_staff_10pct.off": "c22151155736d6ba938ce6127260c9445d600aaeb803669aa0b364e1f0478f57",
+    "cv_supply_savings.on": "ff21d97329bb0e8b70a648178898ea5381b9e0092811cad676045f6094ebc60f",
+    "cv_supply_savings.off": "52724147a119c53595ccc82541bd5114bb083ea95fc7fe6c76f155d6b4dbda4a",
+    "vending_machine.on": "d6c0fc594e80c6dbeaaa66e3288ac19f6fdc18582faf54c5e705e3a2eb8ca4f2",
+    "vending_machine.off": "d1cc3c1fb1f03de81b0b776cb01c8eb216de8805001fbf0957f66c715954145f",
 }
 
 CAMERA_ONLY_PHRASES = [

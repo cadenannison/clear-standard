@@ -782,9 +782,8 @@ def _narrate(res: SimulationResult) -> Narrative:
 
 
 def _confidence_badge(res: SimulationResult) -> str:
-    level = "High confidence" if res.include_cv_telemetry else "Limited confidence"
     scope = "camera + back-office" if res.include_cv_telemetry else "back-office only"
-    return f"{level} · {scope} · n={res.iterations:,} · seed {res.seed}"
+    return f"Data: {scope} · n={res.iterations:,} · seed {res.seed}"
 
 
 def build_evidence_packet(question: str, res: SimulationResult) -> EvidencePacket:
