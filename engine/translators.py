@@ -1,6 +1,6 @@
 """Translate a calibrated `TwinBaseline` and an `ExperimentSpec` into an engine experiment.
 
-DEMO SHORTCUT: these translators are hardcoded. The booking template, the five scenarios, the
+DEMO SHORTCUT: these translators are hardcoded. The booking template, the six scenarios, the
 metric formulas and the tuning constants below are written by hand for this demo clinic. A
 production twin would derive them from the source systems and from an experiment designer;
 nothing here generalises to another clinic or another question without editing this file.
@@ -335,7 +335,9 @@ def _pair(key: str, unit: str, build, arm: int = 1) -> MetricDef:
 
 def _or3_bottleneck(read: _Reader, spec: ExperimentSpec, base: dict, cv: bool, days: int):
     par = int(spec.overrides.get("or3_sku007_par_level", 4))
-    arms = [base, _variant(base, "raise_par", tray={"par": par})]
+    # "raise" or "lower", against the par level the inventory master records today
+    change = "lower" if par < TRAY_PAR_LEVEL else "raise"
+    arms = [base, _variant(base, f"{change}_par", tray={"par": par})]
     per_minute = read.econ("assumed_or_minute_cost_usd")
     metrics = [
         _pair("avg_delay_min", "min", lambda a: ratio(a, "cohort_delay_min", "cohort_cases")),
@@ -377,8 +379,9 @@ def _or3_bottleneck(read: _Reader, spec: ExperimentSpec, base: dict, cv: bool, d
                     "SKU-007 end-of-day stockouts",
                     stockout / 100,
                     f"The ERP shows SKU-007 short on {stockout:.0f}% of those cases, but nothing "
-                    f"links a stockout to a late start, so the effect of raising the par level "
-                    f"to {par} on delay is not modelled.",
+                    f"links a stockout to a late start, so the effect of "
+                    f"{'lowering' if change == 'lower' else 'raising'} the par level to {par} on "
+                    f"delay is not modelled.",
                 ),
             ]
         run = m["baseline.supply_run_min"]
@@ -388,7 +391,12 @@ def _or3_bottleneck(read: _Reader, spec: ExperimentSpec, base: dict, cv: bool, d
                 "OR-3 staff_exit_supply_run",
                 (delay - fixed) / delay if delay else 0.0,
                 f"Cameras see staff leave OR-3 for {run:.1f} min to fetch a missing tray; "
-                f"removing those runs cuts average delay from {delay:.1f} to {fixed:.1f} min.",
+                + (
+                    f"removing those runs cuts average delay from {delay:.1f} to {fixed:.1f} min."
+                    if change == "raise"
+                    else f"a par level of {par} moves average delay from {delay:.1f} to "
+                    f"{fixed:.1f} min."
+                ),
             ),
             _finding(
                 "SUPPLY_CHAIN",
@@ -408,7 +416,7 @@ def _or3_bottleneck(read: _Reader, spec: ExperimentSpec, base: dict, cv: bool, d
 
     def notes(m: Means) -> list[str]:
         lines = [
-            f"Intervention: raise the OR-3 SKU-007 par level to {par}.",
+            f"Intervention: {change} the OR-3 SKU-007 par level to {par}.",
             f"Overtime cost is OR-3 running past its booked finish, priced at ${per_minute:.0f} "
             "per OR minute (assumed).",
         ]
@@ -421,8 +429,52 @@ def _or3_bottleneck(read: _Reader, spec: ExperimentSpec, base: dict, cv: bool, d
     return Experiment(arms, metrics, days, bottlenecks, notes)
 
 
+# key_employee_change -> what happens to the key employee, for finding text
+_KEY_EMPLOYEE_CHANGES = {
+    "leave": "Without her",
+    "replace": "With a new RN in her place",
+    "half_shifts": "With her on half her shifts",
+    "all_shifts": "With her on every shift",
+}
+_KEY_EMPLOYEE_NOTES = {
+    "replace": "Change modelled: a regular RN takes her slot on the days she worked. With cameras "
+    "on, the new hire turns rooms over at the speed measured when she is off shift.",
+    "half_shifts": "Change modelled: she works half the shifts she works today; a regular RN "
+    "covers the rest.",
+    "all_shifts": "Change modelled: she works every operating day, in place of a regular RN.",
+}
+
+
+def _key_employee_arm(base: dict, change: str) -> dict:
+    """The key employee leaves, is replaced by a regular RN, or works more or fewer shifts.
+
+    On days she does not work, a regular RN covers her slot (see engine/sim), so changing her
+    shift share swaps her for a regular RN on those days.
+    """
+    key, staffing = base["key_employee"], base["staffing"]
+    if change == "replace":
+        # A regular RN fills her slot on the days she used to work.
+        return _variant(
+            base,
+            "key_employee_replaced",
+            key_employee={"employed": False},
+            staffing={"on_duty": staffing["on_duty"] + key["shift_prob"]},
+        )
+    if change == "half_shifts":
+        return _variant(
+            base, "key_employee_half", key_employee={"shift_prob": key["shift_prob"] / 2}
+        )
+    if change == "all_shifts":
+        return _variant(base, "key_employee_all", key_employee={"shift_prob": 1.0})
+    if change != "leave":
+        raise ValueError(f"Unknown key_employee_change {change!r}")
+    return _variant(base, "key_employee_gone", key_employee={"employed": False})
+
+
 def _fire_sarah(read: _Reader, spec: ExperimentSpec, base: dict, cv: bool, days: int):
-    arms = [base, _variant(base, "key_employee_gone", key_employee={"employed": False})]
+    change = str(spec.overrides.get("key_employee_change", "leave"))
+    arms = [base, _key_employee_arm(base, change)]
+    who = _KEY_EMPLOYEE_CHANGES[change]
     per_minute = read.econ("assumed_or_minute_cost_usd")
     metrics = [
         _pair("quarterly_cases", "cases", lambda a: total(a, "completed")),
@@ -451,9 +503,12 @@ def _fire_sarah(read: _Reader, spec: ExperimentSpec, base: dict, cv: bool, days:
                 _finding(
                     "STAFFING",
                     "Backfill overtime",
-                    (saved - net) / saved if saved else 0.0,
+                    (saved - net) / saved if saved > 0 else 0.0,
                     f"Payroll falls by ${saved:,.0f}; backfill on short-staffed days takes back "
-                    f"${saved - net:,.0f}.",
+                    f"${saved - net:,.0f}."
+                    if change == "leave"
+                    else f"{who}, RN payroll changes by ${-saved:,.0f} and backfill and room "
+                    f"time by ${net - saved:,.0f}.",
                 ),
             ]
         on, off = m["baseline.turnover_min"], m["scenario.turnover_min"]
@@ -468,9 +523,15 @@ def _fire_sarah(read: _Reader, spec: ExperimentSpec, base: dict, cv: bool, days:
             _finding(
                 "STAFFING",
                 "OR turnover",
-                (saved - net) / (2 * saved - net) if saved - net > 0 else 0.0,
-                f"Without her, average turnover rises from {on:.1f} to {off:.1f} min, which "
-                f"costs ${saved - net:,.0f} in room time against ${saved:,.0f} of payroll saved.",
+                (saved - net) / (2 * saved - net) if saved - net > 0 and 2 * saved - net else 0.0,
+                (
+                    f"Without her, average turnover rises from {on:.1f} to {off:.1f} min, which "
+                    f"costs ${saved - net:,.0f} in room time against ${saved:,.0f} of payroll "
+                    f"saved."
+                    if change == "leave"
+                    else f"{who}, average turnover goes from {on:.1f} to {off:.1f} min and RN "
+                    f"payroll changes by ${-saved:,.0f}, for a net ${net:,.0f}."
+                ),
             ),
             hr,
         ]
@@ -479,6 +540,7 @@ def _fire_sarah(read: _Reader, spec: ExperimentSpec, base: dict, cv: bool, days:
         lines = [
             "Net impact = payroll saved, minus backfill overtime, minus added non-operating room "
             f"time priced at ${per_minute:.0f} per OR minute (assumed).",
+            *([] if change == "leave" else [_KEY_EMPLOYEE_NOTES[change]]),
             "Booked case volume is the same in both arms: this model changes how long the day "
             "runs, not how many cases are booked.",
         ]
@@ -489,10 +551,24 @@ def _fire_sarah(read: _Reader, spec: ExperimentSpec, base: dict, cv: bool, days:
     return Experiment(arms, metrics, days, bottlenecks, notes)
 
 
+def _rn_change(read: _Reader, overrides: dict) -> tuple[float, str]:
+    """(relative change in RN circulators, "10% more nurses" / "2 fewer nurses")."""
+    if "rn_circulator_count_delta" in overrides:
+        count = int(overrides["rn_circulator_count_delta"])
+        word = "more" if count > 0 else "fewer"
+        noun = "nurse" if abs(count) == 1 else "nurses"
+        return count / read.resource("rn_circulator_count"), f"{abs(count)} {word} {noun}"
+    pct = float(overrides.get("rn_circulator_pct_delta", 0.1))
+    return pct, f"{abs(pct):.0%} {'more' if pct > 0 else 'fewer'} nurses"
+
+
 def _add_staff(read: _Reader, spec: ExperimentSpec, base: dict, cv: bool, days: int):
-    uplift = 1.0 + float(spec.overrides.get("rn_circulator_pct_delta", 0.1))
+    change, phrase = _rn_change(read, spec.overrides)
+    uplift = 1.0 + change
     rostered = base["staffing"]["on_duty"]
-    arms = [base, _variant(base, "more_nurses", staffing={"on_duty": rostered * uplift})]
+    name = "more_nurses" if change > 0 else "fewer_nurses"
+    arms = [base, _variant(base, name, staffing={"on_duty": rostered * uplift})]
+    compare = bool(spec.overrides.get("compare_sterile_tech_plus_1", True))
     per_minute = read.econ("assumed_or_minute_cost_usd")
     per_day = 1.0 / days
     metrics = [
@@ -500,11 +576,13 @@ def _add_staff(read: _Reader, spec: ExperimentSpec, base: dict, cv: bool, days: 
         MetricDef("net_margin_impact_usd", "usd", scenario=_net_impact(1, per_minute)),
     ]
     techs = read.resource("sterile_processing_tech_count")
-    if cv:
 
-        def wait(a):
-            return ratio(a, "instrument_wait_min", "instrument_wait_events")
+    def wait(a):
+        return ratio(a, "instrument_wait_min", "instrument_wait_events")
 
+    if cv and not compare:
+        metrics[1:1] = [_pair("instrument_wait_min", "min", wait)]
+    if cv and compare:
         arms.append(_variant(base, "one_more_sterile_tech", sterile={"techs": techs + 1}))
         tech_cost = read.econ("sterile_tech_mean_hourly_usd") * RN_SHIFT_HOURS * days
         metrics[1:1] = [_pair("instrument_wait_min", "min", wait)]
@@ -532,8 +610,11 @@ def _add_staff(read: _Reader, spec: ExperimentSpec, base: dict, cv: bool, days: 
             "STAFFING",
             "RN circulator headcount",
             0.0 if rn_net <= 0 else 0.5,
-            f"Rooms already have a circulator on all but short-staffed days, so {uplift - 1:.0%} "
-            f"more nurses changes {_span(spec)[0]} by ${rn_net:,.0f}.",
+            f"Rooms already have a circulator on all but short-staffed days, so {phrase} "
+            f"changes {_span(spec)[0]} by ${rn_net:,.0f}."
+            if change > 0
+            else f"Rooms need {len(ROOMS)} circulators a day; with {phrase}, payroll falls but "
+            f"backfill on short-staffed days rises, changing {_span(spec)[0]} by ${rn_net:,.0f}.",
         )
         if not cv:
             return [
@@ -544,6 +625,18 @@ def _add_staff(read: _Reader, spec: ExperimentSpec, base: dict, cv: bool, days: 
                     0.3,
                     "Delay codes do not separate sterile processing waits from nursing work, so "
                     "the real constraint is not visible.",
+                ),
+            ]
+        if not compare:
+            return [
+                nurses,
+                _finding(
+                    "CV_SENSOR",
+                    "instrument_wait events",
+                    0.3,
+                    f"Instrument waits average {m['baseline.instrument_wait_min']:.1f} min and "
+                    f"are {m['scenario.instrument_wait_min']:.1f} min with {phrase}: sterile "
+                    "processing, not nursing, sets the pace of instrument turnaround.",
                 ),
             ]
         before, after = m["baseline._wait_hours"], m["scenario._wait_hours"]
@@ -569,12 +662,15 @@ def _add_staff(read: _Reader, spec: ExperimentSpec, base: dict, cv: bool, days: 
     def notes(m: Means) -> list[str]:
         lines = [
             f"Net margin = payroll added, against non-operating room time saved at "
-            f"${per_minute:.0f} per OR minute (assumed).",
+            f"${per_minute:.0f} per OR minute (assumed)."
+            if change > 0
+            else f"Net margin = payroll saved, minus backfill overtime and added non-operating "
+            f"room time at ${per_minute:.0f} per OR minute (assumed).",
             "Booked case volume is the same in every arm, so cases per day does not move.",
         ]
-        if cv:
+        if cv and compare:
             lines.append("'sterile_alt_*' metrics add 1 sterile processing tech instead of nurses.")
-        else:
+        elif not cv:
             lines.append("Back-office only: instrument waits are not modelled.")
         return lines
 
@@ -742,6 +838,287 @@ def _vending_machine(read: _Reader, spec: ExperimentSpec, base: dict, cv: bool, 
     return Experiment(arms, metrics, days, bottlenecks, notes)
 
 
+# --- Clinic operations: one lever per experiment ------------------------------------------
+# Each lever changes one thing the engine already simulates. The override that names it:
+#   cancel_rate_scale      same-day cancellation rate x scale (0.5 halves it)
+#   daily_cases_delta      booked cases per day +/- n (rooms still cap the day)
+#   turnover_delta_min     room turnover +/- n minutes
+#   start_delay_scale      case start lateness x scale (0 = every case starts on time)
+#   close_room             "OR-1".."OR-4": the room is closed and its cases are not rebooked
+#   callout_scale          staff call-out rate x scale
+#   sterile_tech_delta     sterile processing techs +/- n (camera data only)
+OPERATIONS_LEVERS = (
+    "cancel_rate_scale",
+    "daily_cases_delta",
+    "turnover_delta_min",
+    "start_delay_scale",
+    "close_room",
+    "callout_scale",
+    "sterile_tech_delta",
+)
+MIN_TURNOVER_MIN = 5.0
+
+
+def _operations_lever(overrides: dict) -> str:
+    levers = [k for k in OPERATIONS_LEVERS if k in overrides]
+    if len(levers) != 1:
+        raise ValueError(f"An operations experiment needs exactly one lever, got {levers}")
+    return levers[0]
+
+
+def _close_room(base: dict, room: str) -> dict:
+    """The clinic without one room; tray and cohort indexes follow the rooms that remain."""
+    closed = ROOMS.index(room)
+    rooms = [r for i, r in enumerate(base["rooms"]) if i != closed]
+
+    def moved(section: dict | None) -> dict | None:
+        if section is None or section["room"] == closed:
+            return None
+        return {**section, "room": section["room"] - (section["room"] > closed)}
+
+    return _variant(
+        base,
+        f"close_{room.lower().replace('-', '')}",
+        rooms=rooms,
+        cohort=moved(base["cohort"]),
+        tray=moved(base["tray"]),
+        staffing={"min_present": len(rooms)},
+    )
+
+
+def _operations(read: _Reader, spec: ExperimentSpec, base: dict, cv: bool, days: int):
+    lever = _operations_lever(spec.overrides)
+    value = spec.overrides[lever]
+    per_minute = read.econ("assumed_or_minute_cost_usd")
+    techs = read.resource("sterile_processing_tech_count")
+    lever_cost = 0.0  # what the change itself costs over the period, outside the simulation
+    staffing, turnover = base["staffing"], base["turnover"]
+
+    if lever == "cancel_rate_scale":
+        changed = _variant(base, "cancellations", cancel_p=base["cancel_p"] * float(value))
+    elif lever == "daily_cases_delta":
+        volume = max(1, base["volume_min"] + int(value))
+        changed = _variant(base, "booked_volume", volume_min=volume)
+    elif lever == "turnover_delta_min":
+
+        def shifted(dist: dict) -> dict:
+            return _ms(max(MIN_TURNOVER_MIN, dist["mean"] + float(value)), dist["std"])
+
+        changed = _variant(
+            base,
+            "turnover",
+            turnover={k: shifted(turnover[k]) for k in ("key_on_shift", "key_off_shift")},
+        )
+    elif lever == "start_delay_scale":
+        scale = float(value)
+        own = _ms(base["own_delay"]["mean"] * scale, base["own_delay"]["std"] * scale)
+        observed = base["cohort"]["observed_delay"]
+        if observed is not None:
+            observed = _ms(observed["mean"] * scale, observed["std"] * scale)
+        changed = _variant(base, "start_delay", own_delay=own, cohort={"observed_delay": observed})
+    elif lever == "close_room":
+        changed = _close_room(base, str(value))
+    elif lever == "callout_scale":
+        changed = _variant(
+            base, "callouts", staffing={"callout_p": staffing["callout_p"] * float(value)}
+        )
+    else:  # sterile_tech_delta
+        delta = int(value)
+        hours = RN_SHIFT_HOURS * days
+        lever_cost = delta * read.econ("sterile_tech_mean_hourly_usd") * hours
+        if cv:
+            changed = _variant(base, "sterile_techs", sterile={"techs": max(1, techs + delta)})
+        else:
+            # Without cameras instrument waits are not modelled: only the payroll shows.
+            changed = _variant(base, "sterile_techs")
+    arms = [base, changed]
+
+    def staff_cost(a):
+        return Formula(num=[(a, "rn_payroll_usd", 1.0), (a, "backfill_usd", 1.0)])
+
+    def revenue(a):
+        return Formula(num=[(a, "revenue_usd", 1.0)])
+
+    def overtime(a):
+        return total(a, "overrun_min", per_minute)
+
+    focus = {
+        "cancel_rate_scale": _pair(
+            "cancellation_rate_pct",
+            "pct",
+            lambda a: Formula(
+                num=[(a, "cancelled", 1.0)],
+                den=[(a, "cancelled", 1.0), (a, "completed", 1.0)],
+                scale=100.0,
+            ),
+        ),
+        "turnover_delta_min": _pair(
+            "turnover_min", "min", lambda a: ratio(a, "turnover_min", "turnovers")
+        ),
+        "callout_scale": _pair("staff_cost_usd", "usd", staff_cost),
+        "sterile_tech_delta": _pair(
+            "instrument_wait_per_case_min",
+            "min",
+            lambda a: ratio(a, "instrument_wait_min", "completed"),
+        ),
+    }.get(
+        lever,
+        _pair("avg_start_delay_min", "min", lambda a: ratio(a, "delay_min", "completed")),
+    )
+    metrics = [focus] if lever != "sterile_tech_delta" or cv else []
+    metrics += [
+        _pair("quarterly_cases", "cases", lambda a: total(a, "completed")),
+        _pair("quarterly_revenue_usd", "usd", revenue),
+        _pair("room_overtime_cost_usd", "usd", overtime),
+    ]
+    net_terms = []
+    for arm, sign in ((1, 1.0), (0, -1.0)):
+        net_terms += [
+            (arm, "revenue_usd", sign),
+            (arm, "overrun_min", -sign * per_minute),
+            (arm, "rn_payroll_usd", -sign),
+            (arm, "backfill_usd", -sign),
+        ]
+    metrics.append(
+        MetricDef("net_ops_impact_usd", "usd", scenario=Formula(num=net_terms, offset=-lever_cost))
+    )
+
+    def bottlenecks(m: Means) -> list[BottleneckFinding]:
+        return _operations_findings(lever, value, m, cv, techs, lever_cost)
+
+    def notes(m: Means) -> list[str]:
+        lines = [
+            f"Lever: {_operations_text(lever, value)}.",
+            "Net financial impact = revenue change, minus the change in OR overtime (room time "
+            "past "
+            f"its booked finish, ${per_minute:.0f} per OR minute, assumed), minus the change in "
+            "RN payroll and backfill"
+            + (", minus the added techs' wages." if lever == "sterile_tech_delta" else ".")
+            + " Per-case costs (supplies, implants, anesthesia) are not in the data.",
+        ]
+        if lever == "daily_cases_delta":
+            lines.append(
+                "Assumes the extra cases can be booked; rooms still cap how many fit in a day."
+            )
+        if lever == "close_room":
+            lines.append(
+                "Cases the remaining rooms cannot fit are lost, not rebooked; staff stay the same."
+            )
+        if lever == "sterile_tech_delta" and not cv:
+            lines.append(
+                "Back-office only: instrument waits are not modelled, so only the techs' wages "
+                "show."
+            )
+        return lines
+
+    return Experiment(arms, metrics, days, bottlenecks, notes)
+
+
+def _operations_text(lever: str, value) -> str:
+    """A plain description of the change, e.g. "cut same-day cancellations by 50%"."""
+    if lever == "close_room":
+        return f"close {value}"
+    if lever in ("daily_cases_delta", "sterile_tech_delta", "turnover_delta_min"):
+        n = abs(float(value))
+        count = f"{n:g}"
+        if lever == "daily_cases_delta":
+            noun = "case" if n == 1 else "cases"
+            return f"book {count} {'more' if value > 0 else 'fewer'} {noun} a day"
+        if lever == "sterile_tech_delta":
+            noun = "tech" if n == 1 else "techs"
+            verb = "add" if value > 0 else "remove"
+            return f"{verb} {count} sterile processing {noun}"
+        return f"make room turnover {count} min {'slower' if value > 0 else 'faster'}"
+    scale = float(value)
+    what = {
+        "cancel_rate_scale": "same-day cancellations",
+        "start_delay_scale": "case start lateness",
+        "callout_scale": "staff call-outs",
+    }[lever]
+    if scale == 0:
+        return f"eliminate {what}"
+    change = abs(1 - scale)
+    return f"{'cut' if scale < 1 else 'raise'} {what} by {change:.0%}"
+
+
+def _operations_findings(
+    lever: str, value, m: Means, cv: bool, techs: int, lever_cost: float
+) -> list[BottleneckFinding]:
+    cases0, cases1 = m["baseline.quarterly_cases"], m["scenario.quarterly_cases"]
+    ot0, ot1 = m["baseline.room_overtime_cost_usd"], m["scenario.room_overtime_cost_usd"]
+    net = m["scenario.net_ops_impact_usd"]
+    text = _operations_text(lever, value)
+    cases = _finding(
+        "EHR",
+        "Completed cases",
+        abs(cases1 - cases0) / cases0 if cases0 else 0.0,
+        f"To {text}: completed cases go from {cases0:,.0f} to {cases1:,.0f} and OR overtime "
+        f"cost from ${ot0:,.0f} to ${ot1:,.0f}, for a net ${net:,.0f}.",
+    )
+    if lever == "cancel_rate_scale":
+        rate0 = m["baseline.cancellation_rate_pct"]
+        lead = _finding(
+            "EHR",
+            "Same-day cancellations",
+            rate0 / 100,
+            f"{rate0:.1f}% of booked cases cancel on the day; the change takes that to "
+            f"{m['scenario.cancellation_rate_pct']:.1f}%.",
+        )
+    elif lever == "turnover_delta_min":
+        t0, t1 = m["baseline.turnover_min"], m["scenario.turnover_min"]
+        lead = _finding(
+            "CV_SENSOR" if cv else "EHR",
+            "OR turnover",
+            abs(t1 - t0) / t0 if t0 else 0.0,
+            f"Average turnover goes from {t0:.1f} to {t1:.1f} min"
+            + ("." if cv else " (from the planning standard; cameras would measure it)."),
+        )
+    elif lever == "callout_scale":
+        s0, s1 = m["baseline.staff_cost_usd"], m["scenario.staff_cost_usd"]
+        lead = _finding(
+            "STAFFING",
+            "Staff call-outs",
+            abs(s1 - s0) / s0 if s0 else 0.0,
+            f"RN payroll plus backfill goes from ${s0:,.0f} to ${s1:,.0f}: fewer call-outs "
+            "means fewer short-staffed days paid at the backfill rate."
+            if s1 <= s0
+            else f"RN payroll plus backfill goes from ${s0:,.0f} to ${s1:,.0f}.",
+        )
+    elif lever == "sterile_tech_delta":
+        if not cv:
+            lead = _finding(
+                "STAFFING",
+                f"Sterile processing ({techs} techs)",
+                0.3,
+                f"Back-office data sees the techs' wages (${lever_cost:,.0f}) but not the "
+                "instrument waits they would change.",
+            )
+        else:
+            w0 = m["baseline.instrument_wait_per_case_min"]
+            w1 = m["scenario.instrument_wait_per_case_min"]
+            lead = _finding(
+                "CV_SENSOR",
+                f"Sterile processing ({techs} techs)",
+                abs(w1 - w0) / w0 if w0 else 0.0,
+                f"Cameras time instrument waits: {w0:.1f} min per case today, {w1:.1f} min "
+                f"after the change. The techs' wages are ${lever_cost:,.0f}.",
+            )
+    else:
+        d0, d1 = m["baseline.avg_start_delay_min"], m["scenario.avg_start_delay_min"]
+        entity = {
+            "daily_cases_delta": "Booked case volume",
+            "start_delay_scale": "Case start lateness",
+            "close_room": f"{value} closure",
+        }[lever]
+        lead = _finding(
+            "EHR",
+            entity,
+            abs(d1 - d0) / d0 if d0 else 0.0,
+            f"Average case start delay goes from {d0:.1f} to {d1:.1f} min.",
+        )
+    return [lead, cases]
+
+
 def _finding(source: str, entity: str, score: float, summary: str) -> BottleneckFinding:
     return BottleneckFinding(
         source_system=source, entity=entity, impact_score=_clamp(score), summary=summary
@@ -754,6 +1131,7 @@ _SCENARIOS = {
     "add_staff_10pct": _add_staff,
     "cv_supply_savings": _cv_supply_savings,
     "vending_machine": _vending_machine,
+    "operations": _operations,
 }
 
 
