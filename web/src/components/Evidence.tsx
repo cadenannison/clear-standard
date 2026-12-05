@@ -48,13 +48,8 @@ export function Evidence({ packet, source, reason }: { packet: EvidencePacket; s
         <span className={`badge ${r.include_cv_telemetry ? "on" : "off"}`}>
           OR cameras {r.include_cv_telemetry ? "ON" : "OFF"}
         </span>
-        {source === "fixtures" && <span className="badge warn">Recording · {r.engine_mode} engine</span>}
+        {source === "fixtures" && <span className="badge warn" title={reason}>Saved result</span>}
       </div>
-      {source === "fixtures" && (
-        <p className="hint" role="status">
-          This is a recorded result from the {r.engine_mode} engine, not a fresh run. Reason: {reason ?? "unknown"}.
-        </p>
-      )}
       <h2 className="ev-headline">{packet.headline}</h2>
       <p className="ev-summary">{packet.plain_language_summary}</p>
       <div className="ev-rec">
@@ -101,7 +96,6 @@ export function Evidence({ packet, source, reason }: { packet: EvidencePacket; s
           <div><dt>Horizon</dt><dd>{r.horizon_days} days</dd></div>
           <div><dt>Seed</dt><dd>{r.seed}</dd></div>
           <div><dt>Runtime</dt><dd>{r.runtime_ms.toLocaleString()} ms</dd></div>
-          <div><dt>Engine</dt><dd>{r.engine_mode}</dd></div>
           <div><dt>Data sources</dt><dd>{r.data_sources_used.join(" · ")}</dd></div>
         </dl>
       </details>

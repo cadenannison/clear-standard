@@ -188,13 +188,6 @@ button:disabled { cursor: default; opacity: .55; }
 .feed-room { font: 600 12px/1.4 var(--mono); color: var(--accent); }
 .feed li.warn .feed-room { color: var(--warn); }
 @keyframes feedIn { from { transform: translateY(-6px); background: var(--accent-pale); } to { transform: none; } }
-.twin-cta { display: grid; gap: 4px; text-decoration: none; color: var(--ink); background: #fff; border: 1.5px solid var(--accent); border-radius: 12px; padding: 14px; }
-.twin-cta .new-badge { justify-self: start; }
-.twin-cta b { font-size: 16px; }
-.twin-cta > span:not(.new-badge) { font-size: 13px; color: var(--muted); }
-.twin-ask { display: flex; gap: 8px; margin-top: 6px; }
-.twin-ask input { flex: 1; min-width: 0; font: inherit; font-size: 14px; padding: 9px 11px; border: 1px solid var(--line); border-radius: 9px; }
-.twin-ask .btn { padding: 9px 14px; }
 
 
 /* Floor plan */
@@ -239,3 +232,33 @@ button:disabled { cursor: default; opacity: .55; }
 .floorplan .north path { fill: #3a4448; }
 @media (max-width: 1100px) { .live-body { grid-template-columns: 1fr; } .live-side { border-left: 0; border-top: 1px solid var(--line); } }
 @media (prefers-reduced-motion: reduce) { .floorplan .or.alert .or-tint, .floorplan .cam .rec, .feed li { animation: none; } }
+
+/* Test a new scenario: a primary button under the live floor plan, straight to the twin */
+.scenario-cta { display: flex; justify-content: flex-start; margin-top: 14px; }
+.scenario-button { display: inline-flex; align-items: center; gap: 10px; padding: 12px 20px; border-radius: 10px; text-decoration: none; background: var(--ink); color: #fff; font-weight: 650; font-size: 16px; transition: background .15s ease; }
+.scenario-button:hover { background: var(--accent); }
+.scenario-button .new-badge { background: transparent; border-color: rgba(255,255,255,.45); color: #fff; }
+
+/* Floor tabs */
+.floor-tabs { display: inline-flex; gap: 4px; background: var(--wash); border: 1px solid var(--line); border-radius: 10px; padding: 3px; }
+.floor-tabs button { border: 0; background: transparent; padding: 8px 14px; border-radius: 8px; font-weight: 650; font-size: 14px; color: var(--muted); }
+.floor-tabs button.active { background: #fff; color: var(--ink); box-shadow: 0 1px 3px rgba(18,32,42,.12); }
+.floor-tabs button:hover:not(.active) { color: var(--ink); }
+.lg.occupied { background: rgba(15,143,176,.12); border-color: var(--accent); }
+.lg.discharge { background: #fff4d6; border-color: #e0a100; }
+.lg.bedexit { background: #fde3dd; border-color: #e8452c; }
+
+/* Level 4 ward rooms */
+.floorplan .ward-room { cursor: pointer; }
+.floorplan .ward-tint { fill: transparent; stroke: transparent; stroke-width: 2.5; }
+.floorplan .ward-room.occupied .ward-tint { fill: rgba(15,143,176,.07); stroke: var(--accent); }
+.floorplan .ward-room.discharge .ward-tint { fill: rgba(255,210,63,.2); stroke: #e0a100; }
+.floorplan .ward-room.cleaning .ward-tint { fill: rgba(178,106,0,.08); stroke: var(--warn); stroke-dasharray: 7 4; }
+.floorplan .ward-room.bed-exit .ward-tint { fill: rgba(232,69,44,.14); stroke: #e8452c; stroke-width: 4; animation: bedExit 1s ease-in-out infinite; }
+@keyframes bedExit { 50% { fill: rgba(232,69,44,.3); } }
+.floorplan .ward-room.active .ward-tint, .floorplan .ward-room:hover .ward-tint { stroke-width: 4; }
+.floorplan .ward-num { font: 800 13px/1 var(--sans); fill: var(--ink); }
+.floorplan .ward-status { font: 700 9px/1 var(--mono); letter-spacing: .05em; fill: var(--warn); }
+.floorplan .ward-status.alarm { fill: #c2311f; }
+.alert-card a.btn { text-align: center; text-decoration: none; }
+@media (prefers-reduced-motion: reduce) { .floorplan .ward-room.bed-exit .ward-tint { animation: none; } }

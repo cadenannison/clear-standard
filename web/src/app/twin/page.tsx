@@ -27,7 +27,7 @@ const FEEDS = [
 const ITERATIONS = [1_000, 10_000, 100_000, 1_000_000];
 const STEP_MS = 1100; // pace of the progress steps
 const FINAL_MS = 700; // all steps ticked, counter full, before the answer shows
-const MIN_LOADING_MS = 5400; // every query shows the twin animation at least 5 s on screen (timer starts a beat before it paints)
+const MIN_LOADING_MS = 5800; // every query shows the twin animation at least 5 s on screen (timer starts a beat before it paints)
 // Optional link back to a host site (e.g. the Daentra overview when built into it).
 const HOME_URL = process.env.NEXT_PUBLIC_HOME_URL || "";
 
@@ -56,7 +56,7 @@ type Outcome =
   | { none: string; suggestions?: ExperimentPreset[] };
 
 const NO_MATCH =
-  "The demo twin can’t answer that one. It runs five experiments today: why OR-3 runs late, losing Sarah Chen, adding 10% OR nursing staff, camera-tuned supply reordering, and the lobby vending machine. Try one of the suggested questions.";
+  "The twin couldn’t set up an experiment from that question. Try naming the room, team or change you want to test, for example why an OR is running late, a staffing change, or how supplies are reordered.";
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
@@ -209,7 +209,7 @@ function Twin() {
 
   const lastRun = [...turns].reverse().find((t): t is Extract<Turn, { kind: "run" }> => t.kind === "run" && !!t.packet);
   const status =
-    health == null ? "Connecting…" : health.source === "api" ? `Live API · ${health.sim_mode} engine` : "Offline · recorded results";
+    health == null ? "Connecting…" : health.source === "api" ? "Twin connected" : "Reconnecting · showing saved results";
 
   return (
     <div className="app">
@@ -285,7 +285,7 @@ function Twin() {
         <main className="chat">
           {turns.length === 0 && (
             <div className="empty">
-              <h1>Ask one of five clinic experiments.</h1>
+              <h1>Ask the twin anything.</h1>
               <p>Every answer is backed by thousands of simulation runs of this clinic, not a guess.</p>
             </div>
           )}

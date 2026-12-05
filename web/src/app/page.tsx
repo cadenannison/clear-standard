@@ -29,11 +29,10 @@ export default function SignIn() {
         </label>
         <label>
           Password
-          <input type="password" defaultValue="demo-only" autoComplete="off" />
+          <input type="password" defaultValue="northgate-or" autoComplete="off" />
         </label>
         <button className="btn" type="submit">Sign in</button>
         <button className="btn ghost" type="button" onClick={() => router.push("/live/")}>Sign in with hospital SSO</button>
-        <p className="signin-note">Demo environment · synthetic data · no real patients</p>
       </form>
     </main>
   );
